@@ -525,8 +525,10 @@ def p_ba_api(h: Http, modus: str, simuliere=()):
         probleme.append("keine Treffer")
     if pflicht_fehlt:
         probleme.append(f"{pflicht_fehlt} fehlende Pflichtfelder")
-    if "Dubletten" in paginierung:
+    if "Dubletten" in paginierung and len(s1 & s2) > 2:
         probleme.append(paginierung)
+    elif "Dubletten" in paginierung:
+        paginierung += " (nachrutschende Live-Daten; Pipeline dedupliziert ueber referenznummer)"
     if eintraege and mfa / len(eintraege) < 0.5:
         probleme.append(f"nur {mfa}/{len(eintraege)} MFA-relevant")
     st = OK if not probleme else WARN
@@ -1066,6 +1068,53 @@ def render(erg, meta, neu, fort, behoben, ang, alarm_txt):
     return text, "".join(h)
 
 
+def render_kurz(erg, meta, neu, fort, behoben, alarm_txt):
+    """Mailtext: alles Entscheidungsrelevante; Details stehen im Anhang."""
+    zaehl = {s: sum(1 for e in erg if e["status"] == s) for s in RANG}
+    nicht_ok = sorted([e for e in erg if e["status"] != OK], key=lambda e: (-RANG[e["status"]], e["system"]))
+    ok = [e for e in erg if e["status"] == OK]
+    t = [f"Technik-Check Finanz-Medizin – {meta['datum_lesbar']} – Gesamtstatus: {meta['gesamt']}",
+         f"{meta['modus_lesbar']}, {meta['erzeugt_lesbar']} {CFG['zeitzone']}" + (" – TESTLAUF" if meta["test"] else ""),
+         f"{zaehl[OK]} OK · {zaehl[WARN]} WARNUNG · {zaehl[FEHLER]} FEHLER · {zaehl[UNGEPRUEFT]} UNGEPRÜFT", ""]
+    if alarm_txt:
+        t += [alarm_txt, ""]
+    t.append(f"Veränderung: neu {len(neu)}, fortbestehend {len(fort)}, behoben {len(behoben)}"
+             + ("; behoben: " + ", ".join(e["titel"] for e in behoben) if behoben else ""))
+    t += ["", "BEFUNDE UND UNGEPRÜFTES (mit Beleg und nächstem Schritt)"]
+    for e in nicht_ok:
+        mark = " [neu]" if e in neu else " [fortbestehend]" if e in fort else ""
+        t.append(f"- {e['status']} [{e['prio']}] {e['system']}: {e['titel']}{mark}")
+        t.append(f"    Beleg ({e['zeit'][11:16]}): {e['beleg'][:260]}")
+        if e["auswirkung"]:
+            t.append(f"    Auswirkung: {e['auswirkung']}")
+        if e["schritt"]:
+            t.append(f"    Nächster Schritt: {e['schritt']}")
+    t += ["", f"OK ({len(ok)}): " + "; ".join(e["titel"] for e in ok), "",
+          "Laufstatus: " + meta["laufstatus"][:700], "",
+          "Anhang: bericht.html (alle Prüfungen mit Prüftiefe) und ergebnisse.json. Keine Kundendaten."]
+    text = "\n".join(t)
+    h = [f"<div style='font-family:Arial,sans-serif;font-size:14px;max-width:820px'>",
+         f"<h2 style='margin:0'>Technik-Check Finanz-Medizin – {meta['datum_lesbar']}</h2>",
+         f"<p style='font-size:17px;font-weight:700;color:{FARBE.get(meta['gesamt'], '#555')}'>Gesamtstatus: {html.escape(meta['gesamt'])}</p>",
+         f"<p>{html.escape(meta['modus_lesbar'])} · {meta['erzeugt_lesbar']} {CFG['zeitzone']}{' · <b>TESTLAUF</b>' if meta['test'] else ''}<br>"
+         f"{zaehl[OK]} OK · {zaehl[WARN]} WARNUNG · {zaehl[FEHLER]} FEHLER · {zaehl[UNGEPRUEFT]} UNGEPRÜFT<br>"
+         f"Veränderung: neu {len(neu)}, fortbestehend {len(fort)}, behoben {len(behoben)}</p>"]
+    if alarm_txt:
+        h.append(f"<p style='background:#fdecea;padding:8px'><b>{html.escape(alarm_txt)}</b></p>")
+    h.append("<h3>Befunde und Ungeprüftes</h3><table style='border-collapse:collapse;font-size:13px'>")
+    for e in nicht_ok:
+        mark = " <i>(neu)</i>" if e in neu else " <i>(fortbestehend)</i>" if e in fort else ""
+        h.append(f"<tr><td style='padding:5px 8px;vertical-align:top;color:{FARBE[e['status']]};font-weight:700;white-space:nowrap'>{ZEICHEN[e['status']]} {e['status']}<br><span style='font-weight:400;color:#777'>{e['prio']}</span></td>"
+                 f"<td style='padding:5px 8px'><b>{html.escape(e['system'])}: {html.escape(e['titel'])}</b>{mark}<br>"
+                 f"<span style='color:#444'>{html.escape(e['beleg'][:260])}</span>"
+                 + (f"<br>Auswirkung: {html.escape(e['auswirkung'])}" if e["auswirkung"] else "")
+                 + (f"<br><span style='color:#b00020'>→ {html.escape(e['schritt'])}</span>" if e["schritt"] else "") + "</td></tr>")
+    h.append(f"</table><h3>OK ({len(ok)})</h3><p style='color:#1b7f3b'>" + html.escape("; ".join(e["titel"] for e in ok)) + "</p>"
+             f"<p style='color:#777;font-size:12px'>Laufstatus: {html.escape(meta['laufstatus'][:700])}<br>"
+             "Anhang: bericht.html (alle Prüfungen mit Prüftiefe) und ergebnisse.json. Automatisch erzeugt, keine Kundendaten.</p></div>")
+    return text, "".join(h)
+
+
 def kmd_bericht(a):
     out = Path(a.out)
     skript = json.loads((out / "skript.json").read_text(encoding="utf-8"))
@@ -1129,6 +1178,9 @@ def kmd_bericht(a):
         zustand["ergebnisse_kurz"] = (vorher or {}).get("ergebnisse_kurz", zustand["ergebnisse_kurz"])
         zustand["abgleich_gesehen"] = (vorher or {}).get("abgleich_gesehen", [])
         zustand["lead_letzter_beleg"] = (vorher or {}).get("lead_letzter_beleg")
+    ktext, khtml = render_kurz(erg, meta, neu, fort, behoben, alarm_txt)
+    (out / "mail.txt").write_text(ktext, encoding="utf-8")
+    (out / "mail.html").write_text(khtml, encoding="utf-8")
     (out / "bericht.txt").write_text(text, encoding="utf-8")
     (out / "bericht.html").write_text(htm, encoding="utf-8")
     (out / "betreff.txt").write_text(betreff, encoding="utf-8")

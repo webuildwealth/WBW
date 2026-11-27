@@ -89,3 +89,33 @@ Wiederherstellung. Ausbleibender Hauptlauf oder Versandfehler wird vom Wächter 
 - Zustellnachweis: Nachricht liegt im Posteingang von info@ (gleiches Konto). Das belegt die
   Ablage im Postfach, nicht eine externe SMTP-Zustellung.
 - Wochenenden: kein Lauf; Netlify-Logs reichen nur 24 h zurück.
+
+## Verifikation der Einrichtung (27.11.2026)
+
+| Test | Ergebnis | Beleg |
+|---|---|---|
+| Vollständiger Erstlauf (Monatsumfang) mit Versand | 38 OK, 3 WARNUNG, 2 FEHLER, 4 UNGEPRÜFT; zugestellt | Gmail `1a21be91fcbc65b6`, Labels INBOX/SENT; Drive `zustand-2026-11-27-0829-hauptlauf.json` |
+| Lauf über den Scheduler (Routine, frische Cloud-Sitzung) | Code geholt, `tc.py` vollständig ausgeführt (31 Prüfungen, gleiche Befunde); **Versand/Ablage scheiterten: keine Connectoren in der Routine** | Sitzungen `cse_01V9SV762N5kv7c2hiidAS6h`, `cse_01V9SV77egATkJUjH1g37kgV` |
+| Fehlgeschlagener Check (simulierter Ausfall Startseite) | erkannt, nach 60 s bestätigt, als neue STÖRUNG gemeldet; bekannte Störungen nicht wiederholt | Gmail `1a21bebcf7dfc65a` ([TEST]) |
+| Fehlender Zugriff (simuliert HubSpot) | Abgleich und Ende-zu-Ende als UNGEPRÜFT, nie OK | ebenda |
+| Versandfehler (Adresse `.invalid`) | Gmail nimmt Auftrag an; Rückläufer des mailer-daemon erkannt; Quittung `fehler` | Gmail `1a21bebe5fca2c1a` / `1a21bebea6c7b280`, `1a21becad3cd7ed6` |
+| Ausbleibender Hauptlauf / nicht zugestellter Bericht | Wächter meldet beides, je Tag nur einmal | `tc.py selbsttest` + Testlauf |
+| Wiederherstellung | ENTWARNUNG nur für die behobene Strecke | Testlauf |
+
+## Offene Blocker (Handlung nötig)
+
+1. **Connectoren in beiden Routinen freischalten.** claude.ai/code → Routinen → „Technik-Check
+   Finanz-Medizin (Hauptlauf)“ und „(Wächter)“ → Bearbeiten → Connectoren: Gmail, Google Drive,
+   Netlify, HubSpot, Make, Calendly (optional Supermetrics). Danach den Wächter wieder **aktivieren**
+   (er ist bis dahin pausiert, damit er nicht 5× täglich nur Fehlmeldungen erzeugt).
+2. GA4-Daten: Supermetrics-Testphase abgelaufen → kostenpflichtig verlängern oder anderen GA4-Zugang verbinden.
+3. Search Console: in Supermetrics/Claude verbinden.
+4. MFA-Pipeline-Code und -Logs: liegen nur lokal auf dem Mac; für Prüfung Repo `lead-sourcing-pipeline` vervollständigen
+   oder den Mac-Ordner per Remote Control freigeben.
+
+## Laufende Kosten
+
+Keine neuen Dienste. Die Routinen verbrauchen Kontingent des Claude-Abos. Gemessen: Teil-Läufe
+0,15–0,22 USD (Listenpreis-Äquivalent, Sonnet). Geschätzt mit Connectoren: Hauptlauf 0,5–1,0 USD,
+Wächter 0,1–0,2 USD je Lauf → rund 25–45 USD/Monat Listenpreis-Äquivalent (22 Haupt- + 110 Wächterläufe).
+Wer sparen will: Wächter auf 2 Läufe/Tag reduzieren.

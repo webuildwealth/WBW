@@ -53,9 +53,12 @@ Exit 3 oder Timeout: weiter mit Schritt N.
 
 1. Ordner „Finanz-Medizin Technik-Check“, ID `1J5b26LMOn-7OcR7NQToUZKVZaDvU9jzQ` (steht auch in
    `config.json`). Nicht auffindbar → per Titel suchen; fehlt er, anlegen.
-2. Im Ordner die neueste Datei mit Titel `zustand-` (nicht `zustand-test-`) suchen,
-   `orderBy: modifiedTime desc`, Inhalt lesen, als `$OUT/vorher.json` speichern.
-   Nichts gefunden oder nicht lesbar → ohne `--vorher` weiter.
+2. Im Ordner die neueste Datei mit Titel `zustand-` (nicht `zustand-test-`) suchen:
+   `'1J5b26LMOn-7OcR7NQToUZKVZaDvU9jzQ' in ancestors and title contains 'zustand-' and not title contains 'zustand-test-'`,
+   `orderBy: modifiedTime desc`. Inhalt mit **`download_file_content`** holen (nicht `read_file_content`:
+   das liefert Markdown-maskierten Text) und die gespeicherte Datei nach `$OUT/vorher.json` kopieren;
+   mit `python3 -c "import json;json.load(open('$OUT/vorher.json'))"` pruefen.
+   Nichts gefunden oder ungueltig → ohne `--vorher` weiter.
 
 ### 3 – Fakten aus den Diensten sammeln → `$OUT/dienste.json`
 
@@ -112,12 +115,17 @@ Exit 0/1/2 sind normal (Gesamtstatus). Exit 3 → Schritt N.
 ### 5 – Versand (nur wenn `entscheidung.json` → `"versenden": true`)
 
 Gmail `send_message`: `to` = `info@finanz-medizin.com`, `subject` = Inhalt von `$OUT/betreff.txt`,
-`htmlBody` = Inhalt von `$OUT/bericht.html`, `body` = Inhalt von `$OUT/bericht.txt`.
+`htmlBody` = Inhalt von `$OUT/mail.html` (kompakt), `body` = Inhalt von `$OUT/mail.txt`.
+Anhänge per Dateireferenz (nicht abschreiben): `sha256sum $OUT/bericht.html $OUT/ergebnisse.json`, dann
+`attachments` = `[{"content": "sha256:<hex>:$OUT/bericht.html", "filename": "bericht.html", "mimeType": "text/html"},
+{"content": "sha256:<hex>:$OUT/ergebnisse.json", "filename": "ergebnisse.json", "mimeType": "application/json"}]`
+(Pfade absolut ausschreiben).
 
 ### 6 – Zustellung belegen
 
-a) 30 s warten, dann `search_threads` mit `in:inbox newer_than:1d subject:"<betreff>"`.
-   Gefunden → Beleg `Nachricht <id> im Posteingang von info@ (gleiches Konto, Gmail-Label INBOX)`.
+a) `get_message` mit der zurückgegebenen ID (Format MINIMAL). Enthält `labelIds` `INBOX` →
+   Beleg `Nachricht <id> im Posteingang von info@ (Labels …; gleiches Konto)`. Sonst 30 s warten und
+   `search_threads` mit `in:inbox newer_than:1d subject:"<betreff>"`.
    Nicht gefunden → nach weiteren 60 s einmal wiederholen. Danach zusätzlich
    `from:mailer-daemon newer_than:1h` prüfen.
    ```bash
@@ -131,7 +139,8 @@ b) `TEST: versandfehler`: statt an info@ an `technik-check-versandtest@finanz-me
 
 ### 7 – Ablage (Drive)
 
-In den Ordner hochladen (`create_file`, `disableConversionToGoogleType: true`):
+In den Ordner hochladen (`create_file`, `parentId` = Ordner-ID, `disableConversionToGoogleType: true`,
+`base64Content` = Dateireferenz `sha256:<hex>:<absoluter Pfad>` nach `sha256sum`; **nach** der Quittung):
 - `zustand-<JJJJ-MM-TT-HHMM>-hauptlauf.json` ← `$OUT/zustand.json` (application/json)
 - `bericht-<JJJJ-MM-TT-HHMM>.html` ← `$OUT/bericht.html` (text/html)
 - `ergebnisse-<JJJJ-MM-TT-HHMM>.json` ← `$OUT/ergebnisse.json` (application/json)
