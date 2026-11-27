@@ -43,10 +43,10 @@ UA = CFG["user_agent"]
 OK, WARN, FEHLER, UNGEPRUEFT = "OK", "WARNUNG", "FEHLER", "UNGEPRÜFT"
 RANG = {OK: 0, UNGEPRUEFT: 1, WARN: 2, FEHLER: 3}
 
-try:
-    import requests
-except ImportError:  # pragma: no cover
-    requests = None
+import ssl
+import urllib.error
+import urllib.parse
+import urllib.request
 
 
 # ----------------------------------------------------------------- Zeit/Kalender
@@ -127,33 +127,70 @@ def ergebnis(id_, system, titel, status, pruefung, beleg, *, tiefe="", auswirkun
     }
 
 
+class Antwort:
+    def __init__(self, status, headers, inhalt):
+        self.status_code = status
+        self.headers = headers
+        self.content = inhalt
+        self.text = inhalt.decode("utf-8", "replace")
+
+    def json(self):
+        return json.loads(self.text)
+
+
+class _OhneWeiterleitung(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
 class Http:
-    """Duenner requests-Wrapper: Zeitlimit, begrenzte Wiederholung bei
-    voruebergehenden Fehlern, kleine Pause zwischen Aufrufen (Rate Limit)."""
+    """Nur Standardbibliothek (frische Cloud-Sitzungen haben kein requests).
+    Zeitlimit, begrenzte Wiederholung bei voruebergehenden Fehlern, kleine
+    Pause zwischen Aufrufen (Rate Limit). Proxy und CA kommen aus der Umgebung
+    (HTTPS_PROXY, SSL_CERT_FILE)."""
 
     VORUEBERGEHEND = {408, 425, 429, 500, 502, 503, 504}
 
     def __init__(self, pause=0.25):
-        self.s = requests.Session()
-        self.s.headers["User-Agent"] = UA
         self.pause = pause
         self.zaehler = 0
+        ctx = ssl.create_default_context(cafile=os.environ.get("SSL_CERT_FILE") or None)
+        https = urllib.request.HTTPSHandler(context=ctx)
+        proxy = urllib.request.ProxyHandler()
+        self.mit = urllib.request.build_opener(proxy, https)
+        self.ohne = urllib.request.build_opener(proxy, https, _OhneWeiterleitung())
+
+    def _einmal(self, methode, url, params=None, json=None, headers=None, timeout=25, allow_redirects=True):
+        if params:
+            url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
+        kopf = {"User-Agent": UA, "Accept": "*/*"}
+        kopf.update(headers or {})
+        daten = None
+        if json is not None:
+            daten = __import__("json").dumps(json).encode()
+            kopf["Content-Type"] = "application/json"
+        req = urllib.request.Request(url, data=daten, headers=kopf, method=methode)
+        oeffner = self.mit if allow_redirects else self.ohne
+        try:
+            with oeffner.open(req, timeout=timeout) as r:
+                return Antwort(r.status, r.headers, r.read())
+        except urllib.error.HTTPError as e:
+            return Antwort(e.code, e.headers, e.read() or b"")
 
     def __call__(self, methode, url, versuche=3, **kw):
-        kw.setdefault("timeout", 25)
         letzter = None
         for i in range(versuche):
             if self.zaehler:
                 time.sleep(self.pause)
             self.zaehler += 1
             try:
-                r = self.s.request(methode, url, **kw)
+                r = self._einmal(methode, url, **kw)
                 if r.status_code in self.VORUEBERGEHEND and i < versuche - 1:
                     time.sleep(2 * (i + 1))
                     letzter = r
                     continue
                 return r
-            except requests.RequestException as e:
+            except Exception as e:  # noqa: BLE001
                 letzter = e
                 time.sleep(2 * (i + 1))
         if isinstance(letzter, Exception):
@@ -806,11 +843,15 @@ def bewerte_dienste(d: dict, modus: str, vorher: dict, simuliere=()):
             pc = CFG["mfa_pipeline"]
             st = OK if alter is not None and alter <= pc["frische_warnung_tage"] else WARN if alter is not None and alter <= pc["frische_fehler_tage"] else FEHLER
             dubl = m.get("domain_dubletten")
+            auff = [x for x in (m.get("auffaellige_domains") or []) if x]
+            if auff and st == OK:
+                st = WARN
             aus.append(ergebnis("mfa_hubspot", "MFA-Pipeline", "MFA-Leads in HubSpot: Frische, Pflichtfelder, Dubletten", st,
                                 "HubSpot-Firmen mit Pipeline-Feldern (mfa_confidence gesetzt)",
                                 (f"{m.get('gesamt')} Firmen; neuester Datensatz {neu.astimezone(TZ):%d.%m.%Y} ({alter} Tage alt); "
                                  f"ohne Telefon und ohne E-Mail: {m.get('ohne_kontakt', '–')}; "
-                                 f"Domains mit Dubletten: {dubl if dubl is not None else 'nicht erhoben'}") if neu else "keine Datensaetze",
+                                 f"Domains mit Dubletten: {dubl if dubl is not None else 'nicht erhoben'}"
+                                 + (f"; erkennbare Fehlzuordnung (keine echte Domain): {', '.join(auff)}" if auff else "")) if neu else "keine Datensaetze",
                                 tiefe="Belegt den letzten Sync nach HubSpot. Laufprotokolle und Code liegen nur lokal auf dem Mac und sind nicht pruefbar.",
                                 auswirkung="" if st == OK else "Keine frischen MFA-Leads; Stellenanzeigen veralten schnell",
                                 schritt="" if st == OK else "Pipeline auf dem Mac laufen lassen (sync_hubspot.py) oder Grund fuer die Pause festhalten"))

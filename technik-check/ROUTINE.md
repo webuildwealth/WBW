@@ -51,8 +51,8 @@ Exit 3 oder Timeout: weiter mit Schritt N.
 
 ### 2 – Vorherigen Zustand holen (Google Drive)
 
-1. Ordner „Finanz-Medizin Technik-Check“ suchen (`mimeType = 'application/vnd.google-apps.folder'`);
-   fehlt er, anlegen.
+1. Ordner „Finanz-Medizin Technik-Check“, ID `1J5b26LMOn-7OcR7NQToUZKVZaDvU9jzQ` (steht auch in
+   `config.json`). Nicht auffindbar → per Titel suchen; fehlt er, anlegen.
 2. Im Ordner die neueste Datei mit Titel `zustand-` (nicht `zustand-test-`) suchen,
    `orderBy: modifiedTime desc`, Inhalt lesen, als `$OUT/vorher.json` speichern.
    Nichts gefunden oder nicht lesbar → ohne `--vorher` weiter.
@@ -85,7 +85,8 @@ Site-ID `6d1fad63-d802-4f38-be47-a0a57223e289`.
   - `ohne_kontakt` = `total` mit zusätzlich `phone`, `mfa_phone`, `mfa_email` je `NOT_HAS_PROPERTY`,
   - `domain_dubletten`: nur im Monatslauf; nach `tool_guidance` per `query_crm_data`
     `SELECT domain, COUNT(*) FROM COMPANY WHERE mfa_confidence IS NOT NULL AND domain IS NOT NULL GROUP BY domain ORDER BY COUNT(*) DESC LIMIT 10`
-    → Anzahl Domains mit Count > 1; sonst `null`.
+    → Anzahl Domains mit Count > 1; sonst `null`. Domains ohne Punkt (z. B. `tel`) zusätzlich als
+    `auffaellige_domains` (Liste) eintragen.
 
 **make** – `scenarios_list` teamId 1721882 → `szenarien`: je Szenario `id,name,isActive,isPaused,isinvalid,dlqCount,executions,errors`.
 
