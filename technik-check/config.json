@@ -1,0 +1,155 @@
+{
+  "_hinweis": "Keine Geheimnisse und keine personenbezogenen Daten in diese Datei. Das Repository ist oeffentlich.",
+  "zeitzone": "Europe/Berlin",
+  "empfaenger": "info@finanz-medizin.com",
+  "absender": "info@finanz-medizin.com",
+  "basis_url": "https://finanz-medizin.com",
+  "user_agent": "FM-Technik-Check/1.0 (+interner Monitor finanz-medizin.com)",
+  "netlify_site_id": "6d1fad63-d802-4f38-be47-a0a57223e289",
+  "hubspot_portal_id": "146821371",
+  "make_team_id": 1721882,
+  "make_szenarien_live": [
+    7731041
+  ],
+  "calendly_event_type": "https://api.calendly.com/event_types/63eabc31-7682-49aa-9010-d2c17b7478b2",
+  "ga4_property": "552858953",
+  "ga4_mess_id": "G-HXRCEKDVBD",
+  "clarity_id": "yd2puqee2j",
+  "drive_ordner": "Finanz-Medizin Technik-Check",
+  "aufbewahrung_tage": 60,
+  "dns": {
+    "namen": [
+      "finanz-medizin.com",
+      "www.finanz-medizin.com"
+    ],
+    "erwartet_a": [
+      "75.2.60.5",
+      "99.83.231.61"
+    ],
+    "mx_name": "finanz-medizin.com"
+  },
+  "zertifikat": {
+    "domain": "finanz-medizin.com",
+    "warnung_tage": 21,
+    "fehler_tage": 7
+  },
+  "seiten_kritisch": [
+    {
+      "pfad": "/",
+      "name": "Startseite",
+      "ctas": [
+        "a[href*='beratung']",
+        "a[href*='praxisinhaber']",
+        "a[href*='mfa-praxisteam']"
+      ]
+    },
+    {
+      "pfad": "/praxisinhaber.html",
+      "name": "Landingpage Praxisinhaber",
+      "ctas": [
+        "form.funnel[data-endpoint='/api/lead']"
+      ]
+    },
+    {
+      "pfad": "/angestellte-aerzte.html",
+      "name": "Landingpage Angestellte Aerzte",
+      "ctas": [
+        "form.funnel[data-endpoint='/api/lead']"
+      ]
+    },
+    {
+      "pfad": "/mfa-praxisteam.html",
+      "name": "Landingpage MFA & Praxisteam",
+      "ctas": [
+        "form.funnel[data-endpoint='/api/lead']"
+      ]
+    },
+    {
+      "pfad": "/beratung.html",
+      "name": "Kurzcheck / Beratungsanfrage",
+      "ctas": []
+    },
+    {
+      "pfad": "/ueber-uns.html",
+      "name": "Ueber uns (Terminvorschlaege)",
+      "ctas": []
+    },
+    {
+      "pfad": "/finanz-befund.html",
+      "name": "Finanz-Befund",
+      "ctas": []
+    }
+  ],
+  "weiterleitungen": [
+    {
+      "von": "https://www.finanz-medizin.com/",
+      "nach": "https://finanz-medizin.com/"
+    },
+    {
+      "von": "https://finanz-medizin.com/beratungsanfrage",
+      "nach_enthaelt": "/beratung.html?utm_source=instagram"
+    },
+    {
+      "von": "https://finanz-medizin.com/beratung",
+      "nach_enthaelt": "/beratung.html"
+    },
+    {
+      "von": "https://finanz-medizin.com/praxisinhaber",
+      "nach_enthaelt": "/praxisinhaber.html"
+    },
+    {
+      "von": "https://finanz-medizin.com/mfa",
+      "nach_enthaelt": "/mfa-praxisteam.html"
+    }
+  ],
+  "rechtsseiten": [
+    "/impressum.html",
+    "/datenschutz.html",
+    "/cookie-richtlinie.html"
+  ],
+  "sitemap": "/sitemap.xml",
+  "ba_api": {
+    "url": "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs",
+    "key_header": "X-API-Key",
+    "key_wert_oeffentlich": "jobboerse-jobsuche",
+    "parameter": {
+      "was": "Medizinische Fachangestellte",
+      "angebotsart": "1",
+      "zeitarbeit": "false",
+      "veroeffentlichtseit": "7",
+      "size": "25"
+    },
+    "seiten": 2,
+    "pause_sek": 1.5,
+    "pflichtfelder": [
+      "referenznummer",
+      "firma",
+      "hauptberuf",
+      "stellenlokationen",
+      "aenderungsdatum"
+    ]
+  },
+  "mfa_pipeline": {
+    "frische_warnung_tage": 14,
+    "frische_fehler_tage": 45
+  },
+  "lead_beleg_max_tage": 14,
+  "abgleich_toleranz_min": 10,
+  "netlify_forms_ohne_crm": [
+    "frage"
+  ],
+  "zeitplan": {
+    "hauptlauf": "Mo-Fr 07:10 Europe/Berlin",
+    "waechter": "Mo-Fr 09:40, 11:40, 13:40, 15:40, 17:40 Europe/Berlin",
+    "wochencheck": "erster Arbeitstag der Woche",
+    "monatscheck": "erster Arbeitstag des Monats",
+    "feiertage": "Berlin; Lauf findet statt, Mail nur bei WARNUNG/FEHLER"
+  },
+  "alarm": {
+    "bestaetigung": "Zweite Messung nach 60 Sekunden muss den Ausfall bestaetigen",
+    "erinnerung_stunden": 24
+  },
+  "csp_nur_automatisiert": [
+    "addons.cookiebot.com/loaders/profiling-bot.loader.js"
+  ]
+}
