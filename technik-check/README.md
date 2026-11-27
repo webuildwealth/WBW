@@ -36,13 +36,13 @@ Bereich **UNGEPRÜFT** – nie OK (Selbsttest prüft das).
 |---|---|---|---|
 | Website finanz-medizin.com (Netlify `finanz-medizincom`, Repo `webuildwealth/finanz-medizin`, `main`) | Erreichbarkeit 7 Kernseiten, Desktop+Mobil, JS-Fehler, CTAs, Links, Header, Platzhalter | HTTP + Chromium | Keine optische Pixelprüfung |
 | DNS / HTTPS | A, MX, Zertifikatslaufzeit | dns.google, crt.sh | Zertifikat aus CT-Log, nicht das ausgelieferte (Proxy terminiert TLS) |
-| Leadstrecke `/api/lead` → HubSpot | Validierung (4 abgelehnte Testabsendungen), 5xx/Fehlerzeilen in Logs, Abgleich Netlify Forms ↔ HubSpot | HTTP, Netlify- und HubSpot-Connector | **Kein aktiver Testlead** (abgewählt) – Ende-zu-Ende nur über echte Anfragen belegt |
+| Leadstrecke `/api/lead` → **Close** (Ziel-CRM seit 26.10.2026) | Validierung (4 abgelehnte Testabsendungen), 5xx/Fehlerzeilen in Logs, Abgleich Netlify Forms ↔ Close, Erkennung von Anfragen, die noch in HubSpot landen | HTTP, Netlify-, Close- und HubSpot-Connector | **Kein aktiver Testlead** (abgewählt) – Ende-zu-Ende nur über echte Anfragen belegt |
 | Terminstrecke | `/api/slots` (Google Kalender), Calendly Termintyp + freie Zeiten | HTTP, Calendly-Connector | Keine Testbuchung |
 | Finanz-Befund | Make-Szenario am verwendeten Webhook | Make-Connector | Kein Webhook-Testaufruf (würde echte Mail auslösen) |
 | Tracking/Consent | 0 Tracker vor Einwilligung; nach Statistik-Einwilligung GTM, GA4 (Treffer erzeugt, abgefangen), Clarity | Chromium + Cookiebot-API | Banner-Anzeige nicht automatisiert prüfbar; Dateneingang in GA4 nicht belegt |
 | GA4-Daten, Search Console | Dateneingang/Auffälligkeiten | Supermetrics | **UNGEPRÜFT**: Testphase abgelaufen bzw. GSC nicht verbunden |
 | Netlify | Production-Deploy, 5xx der letzten 24 h | Netlify-Connector | Logs nur 24 h (Tarif) |
-| MFA-Pipeline | BA-API v6 live (≤ 2 Seiten à 25, Pause 1,5 s), HubSpot-Ablage: Frische, Pflichtfelder, Dubletten | HTTP, HubSpot-Connector | Code/Logs liegen nur lokal auf dem Mac → nicht prüfbar |
+| MFA-Pipeline | BA-API v6 live (≤ 2 Seiten à 25, Pause 1,5 s), Close-Ablage (Feld „MFA Status“): Frische, Pflichtfelder | HTTP, Close-Connector | Code/Logs liegen nur lokal auf dem Mac → nicht prüfbar |
 
 ## Befehle
 
@@ -106,7 +106,7 @@ Wiederherstellung. Ausbleibender Hauptlauf oder Versandfehler wird vom Wächter 
 
 1. **Connectoren in beiden Routinen freischalten.** claude.ai/code → Routinen → „Technik-Check
    Finanz-Medizin (Hauptlauf)“ und „(Wächter)“ → Bearbeiten → Connectoren: Gmail, Google Drive,
-   Netlify, HubSpot, Make, Calendly (optional Supermetrics). Danach den Wächter wieder **aktivieren**
+   Netlify, Close, HubSpot, Make, Calendly (optional Supermetrics). Danach den Wächter wieder **aktivieren**
    (er ist bis dahin pausiert, damit er nicht 5× täglich nur Fehlmeldungen erzeugt).
 2. GA4-Daten: Supermetrics-Testphase abgelaufen → kostenpflichtig verlängern oder anderen GA4-Zugang verbinden.
 3. Search Console: in Supermetrics/Claude verbinden.

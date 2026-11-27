@@ -730,7 +730,7 @@ def bewerte_dienste(d: dict, modus: str, vorher: dict, simuliere=()):
     jetzt_utc = dt.datetime.now(dt.timezone.utc)
     if "kein_zugriff" in simuliere:
         d = dict(d)
-        d["hubspot"] = {"ok": False, "grund": "SIMULIERT: Zugriff verweigert (Test 'fehlender Zugriff')"}
+        d["close"] = {"ok": False, "grund": "SIMULIERT: Zugriff verweigert (Test 'fehlender Zugriff')"}
 
     def block(name):
         b = d.get(name)
@@ -768,95 +768,113 @@ def bewerte_dienste(d: dict, modus: str, vorher: dict, simuliere=()):
                                 tiefe="Netlify-Logs reichen im aktuellen Tarif nur 24 h zurueck; Wochenenden sind montags nicht abgedeckt",
                                 auswirkung="" if st == OK else ("Mindestens eine echte Anfrage ist NICHT im CRM angekommen" if lead5
                                                                  else "Ein Weg ins CRM (Kontakt oder Formular) ist ausgefallen"),
-                                schritt="" if st == OK else "Netlify-Forms-Mail (hubspot_status) pruefen, Lead von Hand in HubSpot anlegen; Token/Formular-ID pruefen",
+                                schritt="" if st == OK else "Netlify-Forms-Mail pruefen und die Anfrage von Hand in Close anlegen; Zugangsdaten der Function pruefen",
                                 kritisch=bool(lead5)))
         fuenf = n.get("site_5xx_24h") or []
         andere = [x for x in fuenf if "/api/slots" not in x.get("url", "")]
         aus.append(ergebnis("netlify_5xx", "Netlify", "Serverfehler (5xx) der Website, 24 h", OK if not andere else WARN,
                             "Netlify-Request-Logs StatusCode ≥ 500 (ohne /api/slots, das separat bewertet wird)",
                             f"{len(fuenf)} 5xx gesamt, davon ohne /api/slots: {len(andere)}" + (": " + "; ".join(f"{x.get('url','')[-60:]} {x.get('zeit','')[11:16]}" for x in andere[:5]) if andere else "")))
-    # Leadabgleich Netlify Forms <-> HubSpot
+    # Leadabgleich Netlify Forms <-> Close (Ziel-CRM seit der Umstellung)
+    cl_, cgrund_ = block("close")
     hs, hgrund = block("hubspot")
-    if not n or not hs:
-        aus.append(ergebnis("leadabgleich", "Leadstrecke", "Abgleich echte Anfragen ↔ HubSpot", UNGEPRUEFT,
-                            "Netlify-Forms-Zeitstempel gegen HubSpot-Kontakte", hgrund or grund,
-                            auswirkung="Ob echte Anfragen im CRM ankommen, ist heute nicht belegt",
-                            schritt="HubSpot-/Netlify-Connector in Claude pruefen"))
-        aus.append(ergebnis("lead_e2e", "Leadstrecke", "Leadübergabe Ende-zu-Ende", UNGEPRUEFT, "–", hgrund or grund))
+    seit_close = _ts(CFG["crm"]["close_seit"])
+    if not n or not cl_:
+        aus.append(ergebnis("leadabgleich", "Leadstrecke", "Abgleich echte Anfragen ↔ Close", UNGEPRUEFT,
+                            "Netlify-Forms-Zeitstempel gegen Close-Leads", cgrund_ or grund,
+                            auswirkung="Ob echte Anfragen in Close ankommen, ist heute nicht belegt",
+                            schritt="Close-/Netlify-Connector in der Routine pruefen"))
+        aus.append(ergebnis("lead_e2e", "Leadstrecke", "Leadübergabe Ende-zu-Ende (Website → Close)", UNGEPRUEFT, "–", cgrund_ or grund))
     else:
         tol = dt.timedelta(minutes=CFG["abgleich_toleranz_min"])
         seit = _ts(vorher.get("erzeugt")) if vorher else None
         seit = seit or (jetzt_utc - dt.timedelta(days=3))
-        kontakte = [_ts(k.get("lastmodifieddate")) for k in hs.get("website_kontakte", [])] + \
-                   [_ts(k.get("createdate")) for k in hs.get("website_kontakte", [])]
-        kontakte = [k for k in kontakte if k]
-        ohne, mit, ohne_crm_pfad = [], [], []
-        letzter_beleg = _ts((vorher or {}).get("lead_letzter_beleg"))
-        gesehen = set((vorher or {}).get("abgleich_gesehen", []))
+        leads = [_ts(k.get("created_at")) for k in cl_.get("website_leads", [])] + \
+                [_ts(k.get("updated_at")) for k in cl_.get("website_leads", [])]
+        leads = [k for k in leads if k]
+        hs_zeiten = []
+        if hs:
+            for k in hs.get("website_kontakte", []):
+                hs_zeiten += [t for t in (_ts(k.get("createdate")), _ts(k.get("lastmodifieddate"))) if t]
+        ohne, mit, ohne_crm_pfad, falsch = [], [], [], []
+        # Wechselt das Ziel-CRM, gelten alte Belege und gesehene Eingaenge nicht mehr.
+        crm_wechsel = (vorher or {}).get("crm_ziel") != CFG["crm"]["ziel"]
+        letzter_beleg = None if crm_wechsel else _ts((vorher or {}).get("lead_letzter_beleg"))
+        gesehen = set() if crm_wechsel else set((vorher or {}).get("abgleich_gesehen", []))
+        erst_lauf = not vorher or crm_wechsel
         for f in n.get("forms", []):
             t = _ts(f.get("last_submission_at"))
             if not t:
                 continue
-            treffer = any(abs(k - t) <= tol for k in kontakte)
+            treffer = any(abs(k - t) <= tol for k in leads)
             if treffer and (not letzter_beleg or t > letzter_beleg):
                 letzter_beleg = t
             schluessel = f"{f['name']}@{t.isoformat()}"
-            if t < seit or schluessel in gesehen:
+            # Beim ersten Lauf alles seit der Umstellung auf Close nachpruefen.
+            grenze = seit_close if erst_lauf else seit
+            if t < grenze or schluessel in gesehen:
                 continue
             gesehen.add(schluessel)
             if treffer:
                 mit.append(f"{f['name']} {t:%d.%m. %H:%M}")
             elif f["name"] in CFG["netlify_forms_ohne_crm"] and not f.get("submission_count"):
                 ohne_crm_pfad.append(f"{f['name']} {t:%d.%m. %H:%M} UTC (von Netlify nicht als gueltig gezaehlt)")
+            elif any(abs(k - t) <= tol for k in hs_zeiten):
+                falsch.append(f"{f['name']} {t:%d.%m. %H:%M} UTC")
             else:
                 ohne.append(f"{f['name']} {t:%d.%m. %H:%M} UTC")
-        if ohne:
-            st = FEHLER
-        elif ohne_crm_pfad:
-            st = WARN
-        else:
-            st = OK
-        aus.append(ergebnis("leadabgleich", "Leadstrecke", "Abgleich neue Anfragen (Netlify Forms) ↔ HubSpot", st,
-                            f"Neue Einsendungen seit {seit.astimezone(TZ):%d.%m. %H:%M} gegen HubSpot-Kontakte (±{CFG['abgleich_toleranz_min']} min)",
-                            (f"mit HubSpot-Gegenstueck: {', '.join(mit) or 'keine neuen'}"
-                             + (f"; OHNE Gegenstueck: {', '.join(ohne)}" if ohne else "")
+        st = FEHLER if (ohne or falsch) else WARN if ohne_crm_pfad else OK
+        aus.append(ergebnis("leadabgleich", "Leadstrecke", "Abgleich neue Anfragen (Netlify Forms) ↔ Close", st,
+                            f"Neue Einsendungen seit {(seit_close if erst_lauf else seit).astimezone(TZ):%d.%m. %H:%M} gegen Close-Leads (±{CFG['abgleich_toleranz_min']} min)",
+                            (f"in Close angekommen: {', '.join(mit) or 'keine'}"
+                             + (f"; NUR IN HUBSPOT (falsches CRM): {', '.join(falsch)}" if falsch else "")
+                             + (f"; in KEINEM CRM: {', '.join(ohne)}" if ohne else "")
                              + (f"; nur Netlify (kein CRM-Weg, vermutlich Spam): {', '.join(ohne_crm_pfad)}" if ohne_crm_pfad else "")),
                             tiefe="Netlify meldet je Formular nur die letzte Einsendung; zwischen zwei Laeufen koennen mehrere liegen",
-                            auswirkung=("" if st == OK else "Eine Anfrage liegt nur in Netlify vor und wurde im CRM nicht bearbeitet"
-                                        if ohne else "Native Formularabsendung ohne JavaScript erreicht HubSpot nicht"),
-                            schritt=("" if st == OK else "Netlify → Forms → Einsendung ansehen und ggf. von Hand in HubSpot anlegen"
-                                     if ohne else "Netlify → Forms → 'frage' (auch Spam) ansehen; falls echt: von Hand bearbeiten. "
-                                     "Optional: frage-Formular serverseitig an HubSpot anbinden (Aenderung im Repo, Freigabe noetig)"),
-                            kritisch=bool(ohne)))
-        aus.append(ergebnis("lead_e2e", "Leadstrecke", "Leadübergabe Ende-zu-Ende (Website → HubSpot)",
+                            auswirkung=("" if st == OK else
+                                        "Website-Anfragen landen nicht in Close, wo das Team arbeitet – sie bleiben unbearbeitet" if (falsch or ohne)
+                                        else "Native Formularabsendung ohne JavaScript erreicht kein CRM"),
+                            schritt=("" if st == OK else
+                                     "Betroffene Anfragen aus HubSpot bzw. Netlify Forms von Hand in Close uebernehmen; "
+                                     "Website-Anbindung auf Close umstellen (vorbereiteter Patch, Freigabe noetig)" if (falsch or ohne)
+                                     else "Netlify → Forms → 'frage' (auch Spam) ansehen; falls echt: in Close anlegen"),
+                            prio="hoch" if st != OK else "", kritisch=bool(falsch or ohne)))
+        aus.append(ergebnis("lead_e2e", "Leadstrecke", "Leadübergabe Ende-zu-Ende (Website → Close)",
                             OK if letzter_beleg and (jetzt_utc - letzter_beleg).days <= CFG["lead_beleg_max_tage"] else UNGEPRUEFT,
-                            "Passiv: letzte echte Anfrage, deren Eingang in HubSpot zeitgleich belegt ist (aktiver Testlead abgewaehlt)",
-                            f"letzter Beleg: {letzter_beleg.astimezone(TZ):%d.%m.%Y %H:%M}" if letzter_beleg else "kein Beleg vorhanden",
+                            "Passiv: letzte echte Anfrage, deren Eingang in Close zeitgleich belegt ist (aktiver Testlead abgewaehlt)",
+                            f"letzter Beleg: {letzter_beleg.astimezone(TZ):%d.%m.%Y %H:%M}" if letzter_beleg else "noch kein Beleg fuer einen Eingang in Close",
                             tiefe=f"OK nur, wenn der Beleg hoechstens {CFG['lead_beleg_max_tage']} Tage alt ist",
                             schritt="" if letzter_beleg and (jetzt_utc - letzter_beleg).days <= CFG["lead_beleg_max_tage"] else
                             "Ohne aktuelle echte Anfrage ist der Eingang ungeprueft. Optional woechentlichen Testlead freigeben."))
         d["_abgleich_gesehen"] = sorted(gesehen)[-60:]
         d["_lead_letzter_beleg"] = letzter_beleg.isoformat() if letzter_beleg else None
-        # MFA-Pipeline (HubSpot-Ablage)
-        m = hs.get("mfa")
-        if tiefe_von(modus) >= 1 and m:
-            neu = _ts(m.get("neueste_createdate"))
-            alter = (jetzt_utc - neu).days if neu else None
-            pc = CFG["mfa_pipeline"]
-            st = OK if alter is not None and alter <= pc["frische_warnung_tage"] else WARN if alter is not None and alter <= pc["frische_fehler_tage"] else FEHLER
-            dubl = m.get("domain_dubletten")
-            auff = [x for x in (m.get("auffaellige_domains") or []) if x]
-            if auff and st == OK:
-                st = WARN
-            aus.append(ergebnis("mfa_hubspot", "MFA-Pipeline", "MFA-Leads in HubSpot: Frische, Pflichtfelder, Dubletten", st,
-                                "HubSpot-Firmen mit Pipeline-Feldern (mfa_confidence gesetzt)",
-                                (f"{m.get('gesamt')} Firmen; neuester Datensatz {neu.astimezone(TZ):%d.%m.%Y} ({alter} Tage alt); "
-                                 f"ohne Telefon und ohne E-Mail: {m.get('ohne_kontakt', '–')}; "
-                                 f"Domains mit Dubletten: {dubl if dubl is not None else 'nicht erhoben'}"
-                                 + (f"; erkennbare Fehlzuordnung (keine echte Domain): {', '.join(auff)}" if auff else "")) if neu else "keine Datensaetze",
-                                tiefe="Belegt den letzten Sync nach HubSpot. Laufprotokolle und Code liegen nur lokal auf dem Mac und sind nicht pruefbar.",
-                                auswirkung="" if st == OK else "Keine frischen MFA-Leads; Stellenanzeigen veralten schnell",
-                                schritt="" if st == OK else "Pipeline auf dem Mac laufen lassen (sync_hubspot.py) oder Grund fuer die Pause festhalten"))
+    # Fehlleitung: Website-Kontakte, die nach der Umstellung in HubSpot entstanden sind
+    if hs:
+        neu_hs = [k for k in hs.get("website_kontakte", []) if (_ts(k.get("createdate")) or jetzt_utc) >= seit_close]
+        st = FEHLER if neu_hs else OK
+        aus.append(ergebnis("crm_fehlleitung", "Leadstrecke", "Website-Anfragen im falschen CRM (HubSpot statt Close)", st,
+                            f"HubSpot-Kontakte mit Website-Herkunft, angelegt seit Umstellung auf Close ({seit_close.astimezone(TZ):%d.%m.%Y})",
+                            (f"{len(neu_hs)} Kontakt(e) in HubSpot: " + ", ".join(
+                                f"{(k.get('quelle') or '–')[:40]} {_ts(k.get('createdate')).astimezone(TZ):%d.%m. %H:%M}" for k in neu_hs[:6]))
+                            if neu_hs else "keine",
+                            tiefe="Zeigt das Ziel des produktiven Website-Codes anhand echter Eingaenge",
+                            auswirkung="" if st == OK else "Die Website schreibt weiter nach HubSpot; in Close kommt nichts an",
+                            schritt="" if st == OK else "Website-Anbindung auf Close umstellen (Patch liegt bereit) und die genannten Anfragen nach Close uebernehmen",
+                            prio="hoch" if neu_hs else "", kritisch=bool(neu_hs)))
+    # MFA-Pipeline (Ablage in Close)
+    m = (cl_ or {}).get("mfa")
+    if tiefe_von(modus) >= 1 and cl_ and m:
+        neu = _ts(m.get("neueste_created_at"))
+        alter = (jetzt_utc - neu).days if neu else None
+        pc = CFG["mfa_pipeline"]
+        st = OK if alter is not None and alter <= pc["frische_warnung_tage"] else WARN if alter is not None and alter <= pc["frische_fehler_tage"] else FEHLER
+        aus.append(ergebnis("mfa_close", "MFA-Pipeline", "MFA-Leads in Close: Frische und Pflichtfelder", st,
+                            "Close-Leads mit gesetztem Feld 'MFA Status'",
+                            (f"{m.get('gesamt')} Leads; neuester {neu.astimezone(TZ):%d.%m.%Y} ({alter} Tage alt); "
+                             f"ohne Telefon: {m.get('ohne_telefon', '–')}; ohne E-Mail: {m.get('ohne_email', '–')}") if neu else "keine Datensaetze",
+                            tiefe="Belegt den letzten Schreibvorgang nach Close. Code und Laufprotokolle liegen nur lokal auf dem Mac.",
+                            auswirkung="" if st == OK else "Keine frischen MFA-Leads; Stellenanzeigen veralten schnell",
+                            schritt="" if st == OK else "Pipeline auf dem Mac laufen lassen oder Grund fuer die Pause festhalten"))
     # Make
     mk, mgrund = block("make")
     if not mk:
@@ -936,8 +954,11 @@ def vergleiche(erg, vorher):
         if e["status"] in (WARN, FEHLER):
             (fort if alt.get(e["id"]) in (WARN, FEHLER) else neu).append(e)
     jetzt_ids = {e["id"]: e for e in erg}
+    neu_bedeutung = set()
+    if (vorher or {}).get("crm_ziel") != CFG["crm"]["ziel"]:
+        neu_bedeutung = {"leadabgleich", "lead_e2e"}
     for i, s in alt.items():
-        if s in (WARN, FEHLER) and jetzt_ids.get(i, {}).get("status") == OK:
+        if s in (WARN, FEHLER) and jetzt_ids.get(i, {}).get("status") == OK and i not in neu_bedeutung:
             behoben.append(jetzt_ids[i])
     return neu, fort, behoben
 
@@ -1165,6 +1186,7 @@ def kmd_bericht(a):
         betreff += " – STÖRUNG"
     zustand = {
         "version": 1, "art": "waechter" if modus == "waechter" else "hauptlauf", "test": a.test,
+        "crm_ziel": CFG["crm"]["ziel"],
         "erzeugt": n.isoformat(timespec="seconds"), "modus": modus, "gesamt": gesamt, "betreff": betreff,
         "ergebnisse_kurz": [{"id": e["id"], "status": e["status"]} for e in erg],
         "alarme": alarme,
@@ -1249,8 +1271,19 @@ def kmd_selbsttest(_a):
     soll(not nv2, "Heartbeat-Alarm wird pro Tag nur einmal gemeldet")
     d = bewerte_dienste({}, "kurz", {}, ())
     soll(all(x["status"] == UNGEPRUEFT for x in d if x["id"] != "automation_vorlauf") and d, "fehlende Dienstdaten → UNGEPRÜFT, nie OK")
-    d2 = bewerte_dienste({"hubspot": {"ok": True}}, "kurz", {}, ("kein_zugriff",))
+    d2 = bewerte_dienste({"close": {"ok": True}, "netlify": {"ok": True, "deploy_state": "ready"}}, "kurz", {}, ("kein_zugriff",))
     soll(any(x["id"] == "leadabgleich" and x["status"] == UNGEPRUEFT and "SIMULIERT" in x["beleg"] for x in d2), "simulierter fehlender Zugriff → UNGEPRÜFT")
+    fakten = {"netlify": {"ok": True, "deploy_state": "ready", "lead_5xx_24h": 0,
+                          "forms": [{"name": "vermoegens-check", "last_submission_at": "2026-11-09T11:11:44Z", "submission_count": 1}]},
+              "close": {"ok": True, "website_leads": []},
+              "hubspot": {"ok": True, "website_kontakte": [{"createdate": "2026-11-09T11:11:43Z", "quelle": "Vermögens-Check"}]}}
+    d3 = {x["id"]: x for x in bewerte_dienste(fakten, "kurz", {}, ())}
+    soll(d3["leadabgleich"]["status"] == FEHLER and "NUR IN HUBSPOT" in d3["leadabgleich"]["beleg"], "Anfrage nur in HubSpot → FEHLER (falsches CRM)")
+    soll(d3["crm_fehlleitung"]["status"] == FEHLER and d3["crm_fehlleitung"]["kritisch"], "Website-Kontakt in HubSpot nach Umstellung → kritischer FEHLER")
+    fakten["close"]["website_leads"] = [{"created_at": "2026-11-09T11:11:45Z"}]
+    fakten["hubspot"]["website_kontakte"] = []
+    d4 = {x["id"]: x for x in bewerte_dienste(fakten, "kurz", {}, ())}
+    soll(d4["leadabgleich"]["status"] == OK and d4["crm_fehlleitung"]["status"] == OK, "Anfrage in Close angekommen → OK")
     print(f"\n{fehler} Fehler")
     return 0 if not fehler else 2
 
