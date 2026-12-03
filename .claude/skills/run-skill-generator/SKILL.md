@@ -76,7 +76,7 @@ VIRAL-VORBILD
 <welches Markt-Format aus markt.md, und welche Viral-Mechanik es überträgt>
 
 COVER-TITEL
-<max. 6 Wörter fürs Instagram-Cover>
+<max. 6 Wörter, zugleich Text-Einblendung in Sekunde 0–2; Suchwort früh (z. B. „MFA“, „BU“, „Rente“); Titel-Muster nennen: Zahl + Zielgruppe, Frage mit Suchwort, Fehler-Titel, Mythos?, So geht …, X Dinge, A vs. B, Frist, Serien-Titel, Zitat, Ergebnis, Geständnis>
 
 VISUELLE HOOK
 <konkrete Bildidee für Sekunde 0–2, funktioniert ohne Ton>
