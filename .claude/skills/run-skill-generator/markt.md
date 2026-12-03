@@ -29,3 +29,18 @@ Bei neuen Erkenntnissen hier ergänzen, mit Datum.
 
 MLP, Deutsche Ärzte Finanz und Ärzte FIN posten institutionell; die Recherche fand für keinen
 ein virales Video. Persönlichkeits- und Gehalts-Formate für Heilberufe sind unbesetzt.
+
+## Methode: viralen Clip umdeuten (Vorbild Robert McKeaveney, Stand 03.12.2026)
+
+790 Tsd. Instagram-Follower mit nur 79 Beiträgen. Er nimmt bereits virale Videos aus anderen Nischen
+und münzt sie auf seine Botschaft um. Die Aufmerksamkeit ist durch den Original-Clip schon bewiesen.
+
+**Umdeutungs-Formel (für jeden fremden viralen Clip):**
+1. **Clip (0–3 s):** Der virale Moment läuft hinter dir (Green Screen) oder per Stitch/Remix.
+2. **Brücke (3–6 s):** Ein Satz, der den Clip auf Geld dreht: „Weißt du, was wirklich nur 1 % schaffen?“
+3. **Botschaft (6–30 s):** Ein Finanz-Gedanke für Heilberufe, mit einer Zahl, in Alltagssprache.
+4. **CTA:** Reaktion holen (Meinung, Widerspruch, Weiterleiten).
+
+**Regeln:** Fremde Clips nur per Stitch/Remix oder kurz als Reaktion zeigen, nicht herunterladen und neu
+hochladen (Urheberrecht). Die Brücke muss logisch sein, sonst fühlen sich Zuschauer getäuscht.
+Wird ein Clip geliefert, schreibt der Generator dazu: Brücken-Satz, Finanz-Thema, Skript nach Vorlage.
