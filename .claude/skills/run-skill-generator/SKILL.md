@@ -103,6 +103,16 @@ Hinweis: <Modellrechnung/Quelle, falls Zahl>
 Etwa die Hälfte der Skripte folgt einem viralen Markt-Muster, die andere Hälfte ist Wissens-Content
 nach `emotion.md`: ein Gefühlshebel pro Video, Bogen Welt → Bruch → Frage → Wissen → Rückkehr.
 
+## Zielgruppe und Übersetzen
+
+- **Jedes Skript nennt eine Zielgruppe** (MFA, ZFA, Pflegefachkraft, Assistenzarzt, Facharzt/Oberarzt,
+  Medizinstudent/PJ, PTA, Hebamme, Physiotherapeut). Sie wird im ersten Satz oder im Titel angesprochen
+  („Wenn du MFA bist …“). Bei Themen für alle trotzdem eine Gruppe als Beispiel wählen.
+- **Kein Fachwort ohne Übersetzung.** Erst die Alltagssprache, das Fachwort höchstens danach.
+  Beispiel: nicht „Die Beitragsbemessungsgrenze steigt“, sondern „Bis zu diesem Gehalt wachsen deine
+  Beiträge mit, und die Grenze steigt 2027“. Übersetzungen siehe Glossar in der Content-Matrix.
+- Im Skript-Kopf eine Zeile `ÜBERSETZT:` mit den verwendeten Fachwörtern und ihrer Alltagsfassung.
+
 ## Harte Regeln
 
 - **Sekunde 0 spricht.** Nie „Hallo, ich bin…“, nie Logo-Intro, nie „Heute erkläre ich euch…“.
