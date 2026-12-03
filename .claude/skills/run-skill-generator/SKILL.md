@@ -105,6 +105,10 @@ nach `emotion.md`: ein Gefühlshebel pro Video, Bogen Welt → Bruch → Frage �
 
 ## Zielgruppe und Übersetzen
 
+- **Drei Kategorien:** 1) Praxis (Inhaber, Gründer, Abgeber; Arzt-, Zahnarzt-, Physio-, Tierarztpraxis, Apotheke),
+  2) Angestellte Fachkräfte (MFA, ZFA, Pflege, PFA, PTA, Physio angestellt, Hebamme), 3) Ärzte und Gutverdiener
+  (Assistenzarzt bis Facharzt, Oberarzt, Chirurg, Radiologe, Chefarzt). Wo sinnvoll, ein Thema in drei Varianten
+  schreiben: „Wenn ich eine Physiopraxis hätte …“, „Wenn ich MFA wäre …“, „Wenn ich Oberarzt wäre …“.
 - **Jedes Skript nennt eine Zielgruppe** (MFA, ZFA, Pflegefachkraft, Assistenzarzt, Facharzt/Oberarzt,
   Medizinstudent/PJ, PTA, Hebamme, Physiotherapeut). Sie wird im ersten Satz oder im Titel angesprochen
   („Wenn du MFA bist …“). Bei Themen für alle trotzdem eine Gruppe als Beispiel wählen.
