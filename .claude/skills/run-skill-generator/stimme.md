@@ -61,3 +61,20 @@ Falsch (AI/Broschüre):
 Richtig (wir):
 > „Du gibst 55 €. Im Vertrag landen 115 €. Wer kennt's nicht, das Wort Betriebsrente
 > und sofort abschalten 🥲 Solltest du nicht.“
+
+## Captions (Stand 03.12.2026)
+
+Captions sind kein großer Ranking-Faktor für Reels (zuerst zählen Watch Time, Weiterleitungen,
+Likes), aber ein Suchfaktor. Deshalb:
+
+- **Erste Zeile = Suchbegriff.** Instagram schneidet nach wenigen Zeilen ab und gewichtet den Anfang.
+- **Feste Suchbegriffe, immer wieder:** Finanzen für Mediziner, Finanz-Medizin, Finanzwissen für
+  Mediziner, plus das Thema des Videos (z. B. BU für Ärzte, Rente MFA, Steuern Pflege).
+  Natürlich in den Satz einbauen, nicht stapeln.
+- **Dasselbe Suchwort in Titel im Bild, gesprochenem Satz und Caption.**
+- **Länge nach Plattform:**
+  - Instagram und TikTok: kurz. Zeile 1 Suchbegriff + Hook, Zeile 2 ein Satz Storytelling oder
+    Mehrwert, Zeile 3 die CTA-Frage. Dann 3–5 Hashtags.
+  - LinkedIn und Facebook: lang. Kleine Geschichte in kurzen Absätzen, eine Erkenntnis, CTA-Frage.
+- **Abwechseln und messen:** Mal kurze, mal längere Caption mit Storytelling; im Analyse-Feld
+  vermerken und nach einigen Wochen vergleichen.
