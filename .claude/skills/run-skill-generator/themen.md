@@ -78,3 +78,44 @@ Agentur-Blogs, Presse). Videos selbst nicht gesehen; Zahlen Richtwerte.
 - Agency Height, TikTok für Versicherungsagenten: https://www.agencyheight.com/tiktok-for-insurance-agents/
 - The Close, Real Estate TikTok: https://theclose.com/real-estate-tiktok/
 - Yahoo Finance, House Hacking Influencer: https://ca.finance.yahoo.com/news/tiktok-influencers-want-rent-very-172202396.html
+
+## Erweiterte Themenfelder (Empfehlung 03.12.2026)
+
+Leitgedanke: Themen, die Geld mit Arbeit, Zeit und Gesundheit verbinden. Sie holen Leute ab, die
+noch nicht „Finanzen“ suchen, und führen trotzdem zu unseren Leistungen.
+
+**Mitarbeiterbindung und Arbeitgeber-Benefits** (Brücke MFA → Praxisinhaber)
+- „Was dein Chef dir steuerfrei geben darf“ (Sachbezug, Gesundheitsbudget, bAV, bKV, Jobrad)
+- „Obstkorb oder echter Benefit?“, Benefits, die nur auf dem Papier stehen
+- Für Inhaber (LinkedIn statt Instagram): Kosten einer Kündigung, Benefit-Paket als Recruiting-Argument
+
+**Produktivität und Zeit**
+- Finanzen in 15 Minuten im Monat: eine Routine für Schichtarbeiter
+- Daueraufträge statt Disziplin: automatisieren nach dem Gehaltseingang
+- „Admin-Sonntag“: Verträge, Steuer, Kündigungen auf einen Termin bündeln
+- Zeit gegen Geld: was ein zusätzlicher Dienst netto wirklich bringt
+
+**Gesundheit, Belastung und Geld**
+- Burnout und Teilzeit: wie man weniger arbeitet, ohne die Rente zu ruinieren
+- BU und Psyche: häufigste Ursache, ohne Angstmache
+- Rücken in der Pflege: Absicherung vor dem ersten Bandscheibenvorfall
+
+**Karriere und Verdienst**
+- Gehaltsverhandlung mit Tarifzahlen (MFA, Pflege, Assistenzärzte)
+- Weiterbildung, die sich in Euro lohnt (VERAH, Fachwirt, Intensivpflege, Oberarzt)
+- Klinik oder Praxis, Anstellung oder Niederlassung: der Geld-Vergleich
+- Arbeiten in der Schweiz oder Skandinavien
+
+**Lebensereignisse** (natürliche Anlässe für Beratung)
+- Erstes Gehalt, Approbation, Facharzt, Heirat, Kind, Elternzeit, Hauskauf (Bildung), Niederlassung, Ruhestand
+- Elternzeit im Schichtdienst: Elterngeld, Rentenlücke, Teilzeit danach
+
+**Geld-Psychologie und Mindset**
+- „Warum gut verdienende Ärzte trotzdem pleite sind“ (Lifestyle-Inflation)
+- Money Dates mit dem Partner
+- Geld-Scham bei MFA und Pflege: „Darüber redet man nicht“
+
+**Community und Beweis** (Vertrauen statt Reichweite)
+- Anonyme Fälle aus der Beratung (mit Einwilligung)
+- Kommentar-Antworten, Q&A-Lives, Kongress-Interviews
+- Behind the Scenes: wie ein Erstgespräch wirklich abläuft (nimmt die Angst vor dem „Vertreter“)
