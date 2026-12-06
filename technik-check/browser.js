@@ -23,8 +23,8 @@ const cfg = JSON.parse(fs.readFileSync(cfgPfad, 'utf8'));
 const BASIS = cfg.basis_url;
 const ZEITLIMIT = 45000;
 
-const TRACKER = /googletagmanager\.com|google-analytics\.com|analytics\.google\.com|clarity\.ms|c\.bing\.com/;
-const ABFANGEN = /google-analytics\.com\/(g\/)?collect|analytics\.google\.com\/g\/collect|clarity\.ms\/collect|c\.clarity\.ms|c\.bing\.com|consent\.cookiebot\.com\/logconsent/;
+const TRACKER = /googletagmanager\.com|google-analytics\.com|analytics\.google\.com|clarity\.ms|c\.bing\.com|hs-scripts\.com|hs-analytics\.net|hubspot\.com|metricool\.com|facebook\.net|pinimg\.com/;
+const ABFANGEN = /google-analytics\.com\/(g\/)?collect|analytics\.google\.com\/g\/collect|clarity\.ms\/collect|c\.clarity\.ms|c\.bing\.com|consent\.cookiebot\.com\/logconsent|hs-analytics\.net|hs-banner\.com|hubspot\.com|hscollectedforms|metricool\.com\/(?!resources\/be\.js)/;
 
 /* Laedt eine Seite; ein haengender Teil-Request (Proxy) soll den Check nicht
    kippen, deshalb domcontentloaded und eine Wiederholung. */
@@ -153,6 +153,78 @@ async function pruefeConsent(browser) {
   return r;
 }
 
+/* Marketing-Einwilligung: GTM, HubSpot-Tracking und Metricool muessen laden.
+   Messtreffer werden abgefangen, geladen wird nur das Skript selbst. */
+async function pruefeMarketing(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, userAgent: cfg.user_agent, locale: 'de-DE' });
+  const page = await ctx.newPage();
+  const vor = [], nach = [], antworten = {};
+  let phase = 'vor';
+  await page.route('**/*', (route) => {
+    const u = route.request().url();
+    if (ABFANGEN.test(u)) return route.abort('blockedbyclient');
+    return route.continue();
+  });
+  page.on('request', (q) => { if (TRACKER.test(q.url())) (phase === 'vor' ? vor : nach).push(q.url().slice(0, 140)); });
+  page.on('response', (a) => {
+    const u = a.url();
+    if (/gtm\.js|hs-scripts\.com\/\d+\.js|metricool\.com\/resources\/be\.js/.test(u)) antworten[u.replace(/\?.*/, '')] = a.status();
+  });
+  const r = { geprueft: false };
+  try {
+    await lade(page, BASIS + '/');
+    await page.waitForTimeout(5000);
+    r.tracker_vor_einwilligung = [...new Set(vor)];
+    if (await page.evaluate(() => typeof window.Cookiebot !== 'undefined')) {
+      phase = 'nach';
+      await page.evaluate(() => window.Cookiebot.submitCustomConsent(false, false, true));
+      await page.waitForTimeout(2500);
+      await page.evaluate(() => window.dispatchEvent(new Event('CookiebotOnAccept')));
+      await page.waitForTimeout(8000);
+      r.geprueft = true;
+    }
+    r.angefordert = [...new Set(nach)];
+    r.antworten = antworten;
+    const status = (re) => { const k = Object.keys(antworten).find((u) => re.test(u)); return k ? antworten[k] : null; };
+    r.gtm = status(/gtm\.js/);
+    r.hubspot = status(/hs-scripts\.com/);
+    r.metricool = status(/metricool\.com/);
+    r.ga4_oder_clarity_ohne_statistik = nach.filter((u) => /gtag\/js|clarity\.ms\/tag/.test(u));
+  } catch (e) {
+    r.fehler = String(e.message || e).split('\n')[0].slice(0, 200);
+  }
+  await ctx.close();
+  return r;
+}
+
+/* Cookiebot-Erklaerung auf der Cookie-Richtlinie: nach dem Scan stehen dort
+   die gefundenen Cookies. Leer heisst: Scan fehlt oder Skript laedt nicht. */
+async function pruefeCookieErklaerung(browser) {
+  const ctx = await browser.newContext({ userAgent: cfg.user_agent, locale: 'de-DE' });
+  const page = await ctx.newPage();
+  const r = { geprueft: false };
+  try {
+    await lade(page, BASIS + '/cookie-richtlinie.html');
+    await page.waitForTimeout(6000);
+    const d = await page.evaluate(() => {
+      const el = document.getElementById('CookieDeclaration') && document.querySelector('.CookieDeclaration, #CookieDeclaration + div, div.CookieDeclaration');
+      const text = document.body.innerText;
+      return {
+        tabellen: document.querySelectorAll('.CookieDeclarationTable').length,
+        zeilen: document.querySelectorAll('.CookieDeclarationTable tr').length,
+        letzter_scan: (text.match(/(zuletzt aktualisiert|Letzte Aktualisierung|last updated)[^\n]{0,60}/i) || [''])[0],
+        enthaelt_ga: /_ga\b/.test(text), enthaelt_clarity: /_clck/.test(text),
+        element: !!el
+      };
+    });
+    Object.assign(r, d, { geprueft: true });
+  } catch (e) {
+    r.fehler = String(e.message || e).split('\n')[0].slice(0, 200);
+  }
+  await ctx.close();
+  return r;
+}
+
 (async () => {
   const aus = { gestartet: new Date().toISOString(), modus, seiten: [], consent: null };
   const browser = await chromium.launch();
@@ -160,7 +232,11 @@ async function pruefeConsent(browser) {
     const seiten = modus === 'waechter' ? cfg.seiten_kritisch.slice(0, 5) : cfg.seiten_kritisch;
     const vps = modus === 'waechter' ? viewports().slice(0, 1) : viewports();
     for (const s of seiten) for (const vp of vps) aus.seiten.push(await pruefeSeite(browser, s, vp));
-    if (modus !== 'waechter') aus.consent = await pruefeConsent(browser);
+    if (modus !== 'waechter') {
+      aus.consent = await pruefeConsent(browser);
+      aus.marketing = await pruefeMarketing(browser);
+      aus.cookie_erklaerung = await pruefeCookieErklaerung(browser);
+    }
   } finally {
     await browser.close();
   }

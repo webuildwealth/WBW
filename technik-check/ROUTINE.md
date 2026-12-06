@@ -91,10 +91,24 @@ Site-ID `6d1fad63-d802-4f38-be47-a0a57223e289`.
   sortiert `createdate` absteigend, limit 20, properties nur `createdate,lastmodifieddate,lead_source_detail`
   → `website_kontakte`: Liste `{"createdate","lastmodifieddate","quelle"}` (keine Namen!).
 
+**outbound** (Close, jeden Lauf; Zeitraum `VON7` = heute − 7 Tage, 00:00 Europe/Berlin)
+Nur Zahlen, keine Namen. Mit `aggregate_objects`:
+- `anrufe_7t`: call, `direction` outbound, `activity_at` ≥ VON7 → count. Dieselbe Abfrage mit
+  `time_buckets` day → `anrufe_je_tag` als Objekt {"TT.MM.": Anzahl} (nur Tage mit Anrufen);
+  mit `cardinality lead_id` → `leads_angerufen_7t`; mit `sum duration` → `gespraechsminuten_7t` (Sekunden/60, gerundet).
+- `gespraeche_7t`: wie oben plus `number_range duration gte 60` → count.
+- `anrufe_mit_outcome_7t`: wie `anrufe_7t` plus `exists outcome_id is_set true` → count.
+- `emails_gesendet_7t` / `emails_eingang_7t`: email, `activity_at` ≥ VON7, `direction` outgoing+status sent / incoming → count.
+- `termine_7t`: meeting, `activity_at` ≥ VON7 und < jetzt → count; `termine_naechste_7t`: meeting, ≥ jetzt und < jetzt + 7 Tage → count.
+- `status_termin_7t`, `status_interesse_7t`, `status_kunde_7t`: lead_status_change, `activity_at` ≥ VON7, gruppiert nach `new_status_id`;
+  Zähler für „Termin gelegt“, „Interesse + will Mail“ plus „will Mail“, „Kunde“.
+- `opportunities_offen`: opportunity, `status_type` active → count (Feld bei Fehler mit `describe_fields` nachschlagen).
+- `zeitraum`: z. B. "30.11.–06.12.2026".
+
 **make** – `scenarios_list` teamId 1721882 → `szenarien`: je Szenario `id,name,isActive,isPaused,isinvalid,dlqCount,executions,errors`.
 
 **calendly** – `event_types-list_event_types` (user = aktueller Nutzer, active true) →
-`event_aktiv` (Termintyp `63eabc31-…` aktiv), `dauer_min`;
+`event_aktiv` (Termintyp `63eabc31-…` aktiv), `dauer_min`, `scheduling_url` (aus `users-get_current_user`);
 `event_types-list_event_type_available_times` für die nächsten 7 Tage → `freie_zeiten_7t` = Anzahl.
 
 **ga4** – nur im Monatslauf: Supermetrics `data_query` GAWA, Konto `552858953`, Felder

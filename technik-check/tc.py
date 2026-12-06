@@ -232,11 +232,17 @@ def p_zertifikat(h: Http, simuliere=()):
     pruefung = "Gueltige Zertifikate laut Certificate-Transparency-Log (crt.sh)"
     tiefe = ("Belegt ausgestellte Zertifikate, nicht das tatsaechlich ausgelieferte: Im Ausfuehrungsnetz "
              "wird TLS am Proxy neu terminiert. HTTPS-Erreichbarkeit wird separat geprueft.")
-    try:
-        r = h("GET", "https://crt.sh/", params={"q": z["domain"], "output": "json", "exclude": "expired"}, timeout=40)
-        daten = r.json()
-    except Exception as e:  # noqa: BLE001
-        return [ergebnis("zertifikat", "HTTPS", "TLS-Zertifikat", UNGEPRUEFT, pruefung, f"crt.sh nicht abrufbar: {e}"[:200], tiefe=tiefe)]
+    daten, letzter_fehler = None, None
+    for versuch in range(4):  # crt.sh liefert zeitweise leere Antworten
+        try:
+            r = h("GET", "https://crt.sh/", params={"q": z["domain"], "output": "json", "exclude": "expired"}, timeout=60)
+            daten = r.json()
+            break
+        except Exception as e:  # noqa: BLE001
+            letzter_fehler = e
+            time.sleep(10 * (versuch + 1))
+    if daten is None:
+        return [ergebnis("zertifikat", "HTTPS", "TLS-Zertifikat", UNGEPRUEFT, pruefung, f"crt.sh nicht abrufbar (4 Versuche): {letzter_fehler}"[:200], tiefe=tiefe)]
     jetzt_utc = dt.datetime.now(dt.timezone.utc)
     bis = []
     for c in daten:
@@ -246,8 +252,19 @@ def p_zertifikat(h: Http, simuliere=()):
     if "zertifikat" in simuliere:
         bis = [jetzt_utc + dt.timedelta(days=2)]
     if not bis:
-        return [ergebnis("zertifikat", "HTTPS", "TLS-Zertifikat", FEHLER, pruefung, "kein gueltiges Zertifikat im Log",
-                         tiefe=tiefe, auswirkung="Browser zeigen ggf. eine Sicherheitswarnung", schritt="Netlify → Domain management → HTTPS pruefen", kritisch=True)]
+        letztes = ""
+        try:
+            alle = h("GET", "https://crt.sh/", params={"q": z["domain"], "output": "json"}, timeout=60).json()
+            ende = max((c["not_after"] for c in alle if z["domain"] in c.get("name_value", "").split("\n")), default="")
+            letztes = f"; letztes Zertifikat lief am {ende[:10]} {ende[11:16]} UTC ab, kein Folgezertifikat protokolliert" if ende else ""
+        except Exception:  # noqa: BLE001
+            pass
+        return [ergebnis("zertifikat", "HTTPS", "TLS-Zertifikat", FEHLER, pruefung, "kein gültiges Zertifikat im CT-Log" + letztes,
+                         tiefe=tiefe, auswirkung=("Sehr wahrscheinlich sehen Besucher eine Sicherheitswarnung und der Browser bricht ab, bevor die Seite lädt "
+                                                  "(Website, Landingpages, Instagram-Einstiege, Formulare)"),
+                         schritt=("Sofort: finanz-medizin.com im eigenen Browser öffnen. Bei Warnung: Netlify → Domain management → HTTPS → "
+                                  "„Renew certificate“ bzw. „Verify DNS configuration“; DNS-Einträge (A 75.2.60.5, www CNAME) prüfen"),
+                         prio="hoch", kritisch=True)]
     spaet = max(bis)
     tage = (spaet - jetzt_utc).total_seconds() / 86400
     st = OK if tage > z["warnung_tage"] else WARN if tage > z["fehler_tage"] else FEHLER
@@ -542,6 +559,35 @@ def p_ba_api(h: Http, modus: str, simuliere=()):
                      schritt="" if st == OK else "Filter der Pipeline pruefen")]
 
 
+def p_cookiebot(h: Http):
+    """Ist die Domain in der Cookiebot-Domaingruppe freigeschaltet? Ohne
+    Freigabe zeigt Cookiebot weder Banner noch Cookie-Erklaerung – dann kann
+    kein Besucher einwilligen und kein Tracking startet."""
+    cbid = CFG.get("cookiebot_cbid", "dc9e5b3c-0d46-44ba-9432-5a00df77d01b")
+    domain = urlparse(BASIS).netloc
+    befunde, fehl = [], []
+    for name, pfad in (("Banner", f"/{cbid}/cc.js?renew=false&referer={domain}&dnt=false&init=false"),
+                       ("Cookie-Erklaerung", f"/{cbid}/cdreport.js?referer={domain}")):
+        try:
+            r = h("GET", "https://consent.cookiebot.com" + pfad, headers={"Referer": BASIS + "/"})
+            gesperrt = "not authorized" in r.text
+            befunde.append(f"{name}: HTTP {r.status_code}, {'NICHT freigeschaltet' if gesperrt else 'freigeschaltet'}")
+            if gesperrt or r.status_code != 200:
+                fehl.append(name)
+        except Exception as e:  # noqa: BLE001
+            return [ergebnis("cookiebot", "Tracking", "Cookiebot: Domain freigeschaltet", UNGEPRUEFT, "Abruf cc.js/cdreport.js", str(e)[:150])]
+    st = OK if not fehl else FEHLER
+    return [ergebnis("cookiebot", "Tracking", "Cookiebot: Banner und Cookie-Erklärung für die Domain freigeschaltet", st,
+                     f"cc.js und cdreport.js von Cookiebot mit Referer {domain} abgerufen",
+                     "; ".join(befunde) + ("" if not fehl else f" – Cookiebot meldet: Domain {domain.upper()} ist nicht in der Domaingruppe {cbid} freigeschaltet"),
+                     tiefe="Prüft die Antwort von Cookiebot für genau diese Domain, unabhängig von der Bot-Erkennung im Browser",
+                     auswirkung="" if st == OK else ("Besucher sehen kein Cookie-Banner und können nicht einwilligen: GA4, Clarity, Metricool und "
+                                                     "HubSpot-Tracking starten bei niemandem, die Cookie-Erklärung ist leer. Es entstehen praktisch keine Messdaten."),
+                     schritt="" if st == OK else ("Cookiebot Manager → Einstellungen → Domains & Aliasse: finanz-medizin.com (und www.finanz-medizin.com) "
+                                                  "zur Domaingruppe hinzufügen; danach Scan auslösen. Prüfen, ob das Cookiebot-Abo aktiv ist."),
+                     prio="hoch" if fehl else "")]
+
+
 def p_browser(modus: str, out: Path, simuliere=()):
     ziel = out / "browser.json"
     try:
@@ -643,11 +689,36 @@ def bewerte_browser(b: dict, h: Http):
                             "Frische Sitzung ohne Einwilligung, danach Statistik-Einwilligung ueber die Cookiebot-API",
                             beleg,
                             tiefe=("Belegt: Ladelogik und dass GA4 einen Treffer erzeugt. NICHT belegt: Eingang der Daten in GA4/Clarity "
-                                   "(Messtreffer werden bewusst abgefangen) und die Anzeige des Banners (Cookiebot blendet es "
-                                   "automatisierten Browsern aus)."),
+                                   "(Messtreffer werden bewusst abgefangen). Ob Besucher das Banner sehen, prüft die Cookiebot-Domainfreigabe."),
                             auswirkung="" if st == OK else "Messung faellt aus oder verstoesst gegen die Einwilligungspflicht",
                             schritt="" if st == OK else "Consent-Block in den Seiten pruefen (SETUP.md Abschnitt 5)",
                             kritisch=st == FEHLER))
+    m = b.get("marketing") or {}
+    if m:
+        if not m.get("geprueft"):
+            aus.append(ergebnis("consent_marketing", "Tracking", "Marketing-Einwilligung (GTM, HubSpot-Tracking, Metricool)", UNGEPRUEFT,
+                                "Playwright", f"nicht ausgefuehrt: {m.get('fehler', 'Cookiebot nicht geladen')}"[:200]))
+        else:
+            fehlt = [n for n, k in (("GTM", "gtm"), ("HubSpot-Tracking", "hubspot"), ("Metricool", "metricool")) if m.get(k) != 200]
+            falsch = m.get("ga4_oder_clarity_ohne_statistik") or []
+            vor = m.get("tracker_vor_einwilligung") or []
+            st = FEHLER if (vor or falsch) else OK if not fehlt else WARN
+            aus.append(ergebnis("consent_marketing", "Tracking", "Marketing-Einwilligung (GTM, HubSpot-Tracking, Metricool)", st,
+                                "Frische Sitzung, nur Kategorie Marketing über die Cookiebot-API",
+                                f"GTM {m.get('gtm')}, HubSpot-Skript {m.get('hubspot')}, Metricool {m.get('metricool')}"
+                                + (f"; FEHLT: {fehlt}" if fehlt else "") + (f"; GA4/Clarity trotz fehlender Statistik-Einwilligung: {falsch}" if falsch else "")
+                                + (f"; Tracker vor Einwilligung: {vor[:2]}" if vor else ""),
+                                tiefe="Messtreffer werden abgefangen; belegt Ladelogik und Erreichbarkeit der Skripte",
+                                auswirkung="" if st == OK else "Social-Media-/CRM-Tracking misst nicht oder verstößt gegen die Einwilligung",
+                                schritt="" if st == OK else "Consent-Block in den Seiten pruefen"))
+    ce = b.get("cookie_erklaerung") or {}
+    if ce:
+        st = UNGEPRUEFT if not ce.get("geprueft") else OK if ce.get("tabellen") else WARN
+        aus.append(ergebnis("cookie_erklaerung", "Tracking", "Cookie-Erklärung auf der Cookie-Richtlinie befüllt", st,
+                            "Seite /cookie-richtlinie.html im Browser, Cookiebot-Tabellen gezählt",
+                            f"{ce.get('tabellen', 0)} Tabellen, {ce.get('zeilen', 0)} Zeilen" + (f"; {ce.get('fehler')}" if ce.get("fehler") else ""),
+                            auswirkung="" if st == OK else "Die Cookie-Erklärung ist leer – die Datenschutzzusage gegenüber Besuchern ist nicht eingelöst",
+                            schritt="" if st == OK else "Siehe Cookiebot-Domainfreigabe; danach Scan in Cookiebot auslösen"))
     return aus
 
 
@@ -678,6 +749,7 @@ def kmd_pruefen(a):
         lauf("zertifikat", p_zertifikat, h, sim)
         lauf("weiterleitungen", p_weiterleitungen, h)
         lauf("calendly_seite", p_calendly_seite, h)
+        lauf("cookiebot", p_cookiebot, h)
         lauf("ba_api", p_ba_api, h, modus, sim)
         b = p_browser(modus, out, sim)
         lauf("browser", bewerte_browser, b, h)
@@ -820,7 +892,11 @@ def bewerte_dienste(d: dict, modus: str, vorher: dict, simuliere=()):
             elif f["name"] in CFG["netlify_forms_ohne_crm"] and not f.get("submission_count"):
                 ohne_crm_pfad.append(f"{f['name']} {t:%d.%m. %H:%M} UTC (von Netlify nicht als gueltig gezaehlt)")
             elif any(abs(k - t) <= tol for k in hs_zeiten):
-                falsch.append(f"{f['name']} {t:%d.%m. %H:%M} UTC")
+                if any(u and abs((u - t).total_seconds()) <= tol.total_seconds() for u in
+                       (_ts(x) for x in CFG["crm"].get("fehlleitung_uebernommen", []))):
+                    mit.append(f"{f['name']} {t:%d.%m. %H:%M} (von Hand nach Close uebernommen)")
+                else:
+                    falsch.append(f"{f['name']} {t:%d.%m. %H:%M} UTC")
             else:
                 ohne.append(f"{f['name']} {t:%d.%m. %H:%M} UTC")
         st = FEHLER if (ohne or falsch) else WARN if ohne_crm_pfad else OK
@@ -850,7 +926,12 @@ def bewerte_dienste(d: dict, modus: str, vorher: dict, simuliere=()):
         d["_lead_letzter_beleg"] = letzter_beleg.isoformat() if letzter_beleg else None
     # Fehlleitung: Website-Kontakte, die nach der Umstellung in HubSpot entstanden sind
     if hs:
-        neu_hs = [k for k in hs.get("website_kontakte", []) if (_ts(k.get("createdate")) or jetzt_utc) >= seit_close]
+        uebernommen = {_ts(x) for x in CFG["crm"].get("fehlleitung_uebernommen", [])}
+        def _uebernommen(k):
+            t = _ts(k.get("createdate"))
+            return bool(t) and any(u and abs((t - u).total_seconds()) < 120 for u in uebernommen)
+        neu_hs = [k for k in hs.get("website_kontakte", [])
+                  if (_ts(k.get("createdate")) or jetzt_utc) >= seit_close and not _uebernommen(k)]
         st = FEHLER if neu_hs else OK
         aus.append(ergebnis("crm_fehlleitung", "Leadstrecke", "Website-Anfragen im falschen CRM (HubSpot statt Close)", st,
                             f"HubSpot-Kontakte mit Website-Herkunft, angelegt seit Umstellung auf Close ({seit_close.astimezone(TZ):%d.%m.%Y})",
@@ -875,6 +956,28 @@ def bewerte_dienste(d: dict, modus: str, vorher: dict, simuliere=()):
                             tiefe="Belegt den letzten Schreibvorgang nach Close. Code und Laufprotokolle liegen nur lokal auf dem Mac.",
                             auswirkung="" if st == OK else "Keine frischen MFA-Leads; Stellenanzeigen veralten schnell",
                             schritt="" if st == OK else "Pipeline auf dem Mac laufen lassen oder Grund fuer die Pause festhalten"))
+    # Outbound-Aktivitaeten (Close)
+    ob, ogrund = block("outbound")
+    if not ob:
+        aus.append(ergebnis("outbound", "Vertrieb", "Outbound-Aktivitäten (Close, 7 Tage)", UNGEPRUEFT, "Close-Connector", ogrund))
+    else:
+        anrufe = ob.get("anrufe_7t") or 0
+        mit_outcome = ob.get("anrufe_mit_outcome_7t") or 0
+        quote = (mit_outcome / anrufe) if anrufe else None
+        probleme = []
+        if anrufe == 0:
+            probleme.append("keine ausgehenden Anrufe in 7 Tagen")
+        if quote is not None and quote < 0.8:
+            probleme.append(f"nur {mit_outcome} von {anrufe} Anrufen mit Anruf-Ergebnis ({quote:.0%})")
+        st = WARN if probleme else OK
+        aus.append(ergebnis("outbound", "Vertrieb", "Outbound-Aktivitäten und Datenpflege (Close, 7 Tage)", st,
+                            "Ausgehende Anrufe, Gespräche ≥ 60 s, Anruf-Ergebnisse, Statuswechsel, Termine, E-Mails der letzten 7 Tage",
+                            "; ".join(probleme) or "Anrufe und Ergebnispflege im Rahmen",
+                            tiefe="Zahlen aus Close; ein Gespräch ≥ 60 s ist eine Annäherung an „Entscheider/Praxis erreicht“",
+                            auswirkung="" if st == OK else ("Ohne Anruf-Ergebnis laufen die Close-Workflows (Status, Wiedervorlagen, Mailserien) nicht an "
+                                                            "und Erfolgsquoten sind nicht messbar" if quote is not None and quote < 0.8 else "Keine Vertriebsaktivität"),
+                            schritt="" if st == OK else "Nach jedem Anruf im Power Dialer das Anruf-Ergebnis (Outcome) setzen"))
+        d["_kennzahlen"] = ob
     # Make
     mk, mgrund = block("make")
     if not mk:
@@ -906,6 +1009,16 @@ def bewerte_dienste(d: dict, modus: str, vorher: dict, simuliere=()):
     else:
         frei = cl.get("freie_zeiten_7t")
         st = OK if cl.get("event_aktiv") and frei else WARN
+        aktuell = str(cl.get("scheduling_url") or "").rstrip("/")
+        verlinkt = CFG.get("calendly_link_website", "").rstrip("/")
+        if aktuell and verlinkt and aktuell != verlinkt:
+            aus.append(ergebnis("calendly_link", "Terminstrecke", "Calendly-Link auf der Website passt zum Konto", WARN,
+                                "Calendly-Adresse des Kontos gegen den Link im Finanz-Befund",
+                                f"Konto: {aktuell}; Website/Vorlagen verlinken: {verlinkt}",
+                                tiefe="Calendly antwortet auch für alte Adressen mit HTTP 200; ob die alte Adresse noch bucht, ist nur im echten Browser sichtbar",
+                                auswirkung="Wer im Finanz-Befund oder in einer Close-Mail auf „Termin buchen“ klickt, landet ggf. auf einer leeren Calendly-Seite",
+                                schritt="Link einmal im Browser testen; falls tot: Calendly-Adresse zurück auf finanz-medizin stellen oder Links in finanz-befund.html und in den Close-Vorlagen anpassen",
+                                prio="hoch"))
         aus.append(ergebnis("calendly", "Terminstrecke", "Calendly: Termintyp aktiv und buchbar", st,
                             "Termintyp und verfuegbare Zeiten der naechsten 7 Tage (nur lesend, keine Buchung)",
                             f"Termintyp aktiv: {cl.get('event_aktiv')}, Dauer {cl.get('dauer_min')} min, freie Zeiten 7 Tage: {frei}",
@@ -1089,6 +1202,26 @@ def render(erg, meta, neu, fort, behoben, ang, alarm_txt):
     return text, "".join(h)
 
 
+def kennzahlen_text(k):
+    if not k:
+        return [], ""
+    z = [("Ausgehende Anrufe", k.get("anrufe_7t")), ("davon Gespräche ≥ 60 s", k.get("gespraeche_7t")),
+         ("erreichte Leads (eindeutig)", k.get("leads_angerufen_7t")), ("Gesprächszeit (Min.)", k.get("gespraechsminuten_7t")),
+         ("Anrufe mit Anruf-Ergebnis", k.get("anrufe_mit_outcome_7t")), ("E-Mails gesendet", k.get("emails_gesendet_7t")),
+         ("E-Mails eingegangen", k.get("emails_eingang_7t")), ("Termine (Meetings) im Zeitraum", k.get("termine_7t")),
+         ("Termine kommende 7 Tage", k.get("termine_naechste_7t")), ("Statuswechsel → Termin gelegt", k.get("status_termin_7t")),
+         ("Statuswechsel → Interesse/will Mail", k.get("status_interesse_7t")), ("Statuswechsel → Kunde", k.get("status_kunde_7t")),
+         ("Offene Opportunities", k.get("opportunities_offen"))]
+    z = [(a, b) for a, b in z if b is not None]
+    text = ["", f"OUTBOUND-KENNZAHLEN (Close, {k.get('zeitraum', 'letzte 7 Tage')})"] + [f"  {a}: {b}" for a, b in z]
+    if k.get("anrufe_je_tag"):
+        text.append("  Anrufe je Tag: " + ", ".join(f"{t}: {n}" for t, n in k["anrufe_je_tag"].items()))
+    htm = (f"<h3>Outbound-Kennzahlen (Close, {html.escape(str(k.get('zeitraum', 'letzte 7 Tage')))})</h3><table style='border-collapse:collapse;font-size:13px'>"
+           + "".join(f"<tr><td style='padding:2px 10px 2px 0'>{html.escape(a)}</td><td style='padding:2px 0;font-weight:600;text-align:right'>{html.escape(str(b))}</td></tr>" for a, b in z)
+           + "</table>" + (("<p style='font-size:12px;color:#555'>Anrufe je Tag: " + html.escape(", ".join(f"{t}: {n}" for t, n in k["anrufe_je_tag"].items())) + "</p>") if k.get("anrufe_je_tag") else ""))
+    return text, htm
+
+
 def render_kurz(erg, meta, neu, fort, behoben, alarm_txt):
     """Mailtext: alles Entscheidungsrelevante; Details stehen im Anhang."""
     zaehl = {s: sum(1 for e in erg if e["status"] == s) for s in RANG}
@@ -1110,6 +1243,8 @@ def render_kurz(erg, meta, neu, fort, behoben, alarm_txt):
             t.append(f"    Auswirkung: {e['auswirkung']}")
         if e["schritt"]:
             t.append(f"    Nächster Schritt: {e['schritt']}")
+    kt, kh = kennzahlen_text(meta.get("kennzahlen"))
+    t += kt
     t += ["", f"OK ({len(ok)}): " + "; ".join(e["titel"] for e in ok), "",
           "Laufstatus: " + meta["laufstatus"][:700], "",
           "Anhang: bericht.html (alle Prüfungen mit Prüftiefe) und ergebnisse.json. Keine Kundendaten."]
@@ -1130,7 +1265,8 @@ def render_kurz(erg, meta, neu, fort, behoben, alarm_txt):
                  f"<span style='color:#444'>{html.escape(e['beleg'][:260])}</span>"
                  + (f"<br>Auswirkung: {html.escape(e['auswirkung'])}" if e["auswirkung"] else "")
                  + (f"<br><span style='color:#b00020'>→ {html.escape(e['schritt'])}</span>" if e["schritt"] else "") + "</td></tr>")
-    h.append(f"</table><h3>OK ({len(ok)})</h3><p style='color:#1b7f3b'>" + html.escape("; ".join(e["titel"] for e in ok)) + "</p>"
+    h.append("</table>" + kh)
+    h.append(f"<h3>OK ({len(ok)})</h3><p style='color:#1b7f3b'>" + html.escape("; ".join(e["titel"] for e in ok)) + "</p>"
              f"<p style='color:#777;font-size:12px'>Laufstatus: {html.escape(meta['laufstatus'][:700])}<br>"
              "Anhang: bericht.html (alle Prüfungen mit Prüftiefe) und ergebnisse.json. Automatisch erzeugt, keine Kundendaten.</p></div>")
     return text, "".join(h)
@@ -1171,7 +1307,8 @@ def kmd_bericht(a):
     if entw:
         alarm_txt += (" · " if alarm_txt else "") + "ENTWARNUNG, wieder in Ordnung: " + "; ".join(e["titel"] for e in entw)
     meta = {"datum_lesbar": n.strftime("%d.%m.%Y"), "gesamt": gesamt, "modus_lesbar": modus_lesbar,
-            "erzeugt_lesbar": n.strftime("%d.%m.%Y %H:%M"), "test": a.test, "laufstatus": laufstatus}
+            "erzeugt_lesbar": n.strftime("%d.%m.%Y %H:%M"), "test": a.test, "laufstatus": laufstatus,
+            "kennzahlen": dienste.get("_kennzahlen")}
     text, htm = render(erg, meta, neu, fort, behoben, None, alarm_txt)
     praefix = "[TEST] " if a.test else ""
     if modus == "waechter":
@@ -1274,13 +1411,18 @@ def kmd_selbsttest(_a):
     d2 = bewerte_dienste({"close": {"ok": True}, "netlify": {"ok": True, "deploy_state": "ready"}}, "kurz", {}, ("kein_zugriff",))
     soll(any(x["id"] == "leadabgleich" and x["status"] == UNGEPRUEFT and "SIMULIERT" in x["beleg"] for x in d2), "simulierter fehlender Zugriff → UNGEPRÜFT")
     fakten = {"netlify": {"ok": True, "deploy_state": "ready", "lead_5xx_24h": 0,
-                          "forms": [{"name": "vermoegens-check", "last_submission_at": "2026-11-09T11:11:44Z", "submission_count": 1}]},
+                          "forms": [{"name": "vermoegens-check", "last_submission_at": "2026-11-20T09:00:01Z", "submission_count": 1}]},
               "close": {"ok": True, "website_leads": []},
-              "hubspot": {"ok": True, "website_kontakte": [{"createdate": "2026-11-09T11:11:43Z", "quelle": "Vermögens-Check"}]}}
+              "hubspot": {"ok": True, "website_kontakte": [{"createdate": "2026-11-20T09:00:00Z", "quelle": "Vermögens-Check"}]}}
     d3 = {x["id"]: x for x in bewerte_dienste(fakten, "kurz", {}, ())}
     soll(d3["leadabgleich"]["status"] == FEHLER and "NUR IN HUBSPOT" in d3["leadabgleich"]["beleg"], "Anfrage nur in HubSpot → FEHLER (falsches CRM)")
     soll(d3["crm_fehlleitung"]["status"] == FEHLER and d3["crm_fehlleitung"]["kritisch"], "Website-Kontakt in HubSpot nach Umstellung → kritischer FEHLER")
-    fakten["close"]["website_leads"] = [{"created_at": "2026-11-09T11:11:45Z"}]
+    quitt = {"netlify": dict(fakten["netlify"], forms=[{"name": "vermoegens-check", "last_submission_at": "2026-11-09T11:11:44Z", "submission_count": 1}]),
+             "close": {"ok": True, "website_leads": []},
+             "hubspot": {"ok": True, "website_kontakte": [{"createdate": "2026-11-09T11:11:43Z"}]}}
+    d5 = {x["id"]: x for x in bewerte_dienste(quitt, "kurz", {}, ())}
+    soll(d5["crm_fehlleitung"]["status"] == OK and d5["leadabgleich"]["status"] == OK, "von Hand nach Close uebernommene Altfaelle → kein Fehlalarm")
+    fakten["close"]["website_leads"] = [{"created_at": "2026-11-20T09:00:02Z"}]
     fakten["hubspot"]["website_kontakte"] = []
     d4 = {x["id"]: x for x in bewerte_dienste(fakten, "kurz", {}, ())}
     soll(d4["leadabgleich"]["status"] == OK and d4["crm_fehlleitung"]["status"] == OK, "Anfrage in Close angekommen → OK")

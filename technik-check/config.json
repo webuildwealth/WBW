@@ -78,6 +78,11 @@
       "pfad": "/finanz-befund.html",
       "name": "Finanz-Befund",
       "ctas": []
+    },
+    {
+      "pfad": "/finanz-befund",
+      "name": "Finanz-Befund (Instagram-Einstieg)",
+      "ctas": []
     }
   ],
   "weiterleitungen": [
@@ -156,6 +161,13 @@
   "crm": {
     "ziel": "Close",
     "close_seit": "2026-10-26T00:00:00+00:00",
-    "hinweis": "HubSpot wurde durch Close ersetzt; Website-Eingaenge in HubSpot nach diesem Datum gelten als Fehlleitung"
-  }
+    "hinweis": "HubSpot wurde durch Close ersetzt; Website-Eingaenge in HubSpot nach diesem Datum gelten als Fehlleitung",
+    "fehlleitung_uebernommen": [
+      "2026-11-05T14:26:43Z",
+      "2026-11-09T11:11:43Z"
+    ],
+    "fehlleitung_hinweis": "HubSpot-Anlagezeitpunkte von Website-Kontakten, die nachweislich von Hand nach Close uebernommen wurden (26.11.2026). Keine Personendaten."
+  },
+  "cookiebot_cbid": "dc9e5b3c-0d46-44ba-9432-5a00df77d01b",
+  "calendly_link_website": "https://calendly.com/finanz-medizin"
 }
