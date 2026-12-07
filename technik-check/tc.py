@@ -251,6 +251,20 @@ def p_zertifikat(h: Http, simuliere=()):
             bis.append(dt.datetime.fromisoformat(c["not_after"]).replace(tzinfo=dt.timezone.utc))
     if "zertifikat" in simuliere:
         bis = [jetzt_utc + dt.timedelta(days=2)]
+    bestaetigt = z.get("netlify_bestaetigt_bis")
+    if not bis and bestaetigt and "zertifikat" not in simuliere:
+        # crt.sh ist nachweislich lueckenhaft (Erneuerung vom 30.10.2026 fehlte dort).
+        # Ein im Netlify-Dashboard abgelesenes Datum ersetzt dann den CT-Beleg.
+        b = dt.datetime.fromisoformat(bestaetigt).replace(tzinfo=dt.timezone.utc)
+        tage = (b - jetzt_utc).total_seconds() / 86400
+        if tage > z["fehler_tage"]:
+            st = OK if tage > z["warnung_tage"] else WARN
+            return [ergebnis("zertifikat", "HTTPS", "TLS-Zertifikat", st, pruefung + " + Netlify-Dashboard",
+                             f"crt.sh ohne Eintrag; laut Netlify-Dashboard ({z.get('netlify_bestaetigt_am', '')}) automatische Verlängerung vor {b:%d.%m.%Y}, noch {tage:.0f} Tage",
+                             tiefe=tiefe + " CT-Log lueckenhaft, Datum von Hand aus Netlify uebernommen.",
+                             auswirkung="" if st == OK else "Erneuerung steht an",
+                             schritt="" if st == OK else "Netlify → Domain management → HTTPS pruefen und neues Datum in config.json (zertifikat.netlify_bestaetigt_bis) eintragen",
+                             prio="" if st == OK else "mittel")]
     if not bis:
         letztes = ""
         try:
@@ -259,12 +273,13 @@ def p_zertifikat(h: Http, simuliere=()):
             letztes = f"; letztes Zertifikat lief am {ende[:10]} {ende[11:16]} UTC ab, kein Folgezertifikat protokolliert" if ende else ""
         except Exception:  # noqa: BLE001
             pass
-        return [ergebnis("zertifikat", "HTTPS", "TLS-Zertifikat", FEHLER, pruefung, "kein gültiges Zertifikat im CT-Log" + letztes,
-                         tiefe=tiefe, auswirkung=("Sehr wahrscheinlich sehen Besucher eine Sicherheitswarnung und der Browser bricht ab, bevor die Seite lädt "
+        return [ergebnis("zertifikat", "HTTPS", "TLS-Zertifikat", WARN, pruefung, "kein gültiges Zertifikat im CT-Log (crt.sh kann lückenhaft sein)" + letztes,
+                         tiefe=tiefe, auswirkung=("Falls das Zertifikat wirklich abgelaufen ist, sehen Besucher eine Sicherheitswarnung und der Browser bricht ab, bevor die Seite lädt "
                                                   "(Website, Landingpages, Instagram-Einstiege, Formulare)"),
                          schritt=("Sofort: finanz-medizin.com im eigenen Browser öffnen. Bei Warnung: Netlify → Domain management → HTTPS → "
-                                  "„Renew certificate“ bzw. „Verify DNS configuration“; DNS-Einträge (A 75.2.60.5, www CNAME) prüfen"),
-                         prio="hoch", kritisch=True)]
+                                  "„Renew certificate“ bzw. „Verify DNS configuration“; DNS-Einträge (A 75.2.60.5, www CNAME) prüfen. "
+                                  "Ist es gültig: Datum „Automatische Verlängerung vor“ in config.json eintragen"),
+                         prio="hoch")]
     spaet = max(bis)
     tage = (spaet - jetzt_utc).total_seconds() / 86400
     st = OK if tage > z["warnung_tage"] else WARN if tage > z["fehler_tage"] else FEHLER

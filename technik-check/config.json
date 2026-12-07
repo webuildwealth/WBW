@@ -26,12 +26,15 @@
       "75.2.60.5",
       "99.83.231.61"
     ],
-    "mx_name": "finanz-medizin.com"
+    "mx_name": "finanz-medizin.com",
+    "unerwartet_aaaa_hinweis": "AAAA fuer finanz-medizin.com zeigt auf 2a01:4a0:... (Checkdomain), nicht auf Netlify"
   },
   "zertifikat": {
     "domain": "finanz-medizin.com",
     "warnung_tage": 21,
-    "fehler_tage": 7
+    "fehler_tage": 7,
+    "netlify_bestaetigt_bis": "2027-01-28",
+    "netlify_bestaetigt_am": "07.12.2026"
   },
   "seiten_kritisch": [
     {
