@@ -10,7 +10,7 @@ Heilberufe spezialisierte Marke von We Build Wealth, Berlin. Ziel jedes Stücks:
 **Reichweite, die zu Terminen führt.** Kein Content ohne Weg zum Kurzcheck.
 
 Lies vor dem Schreiben `stimme.md` (wie wir klingen), `daten.md` (was belegt ist
-und was bei uns funktioniert) `international.md` (was in den USA und international trägt, **Hauptquelle**), `markt.md` (Markt allgemein) `zielgruppen.md` (Personas, Provokations-Regeln) und `themen.md` (Themen-Pool und Erlaubnis-Raster für Steuern, Immobilien, Aktien/Krypto, Versicherungen), `emotion.md` (wie Wissen berührt: Gefühlshebel, emotionaler Bogen, Konzept Kinderstimme). Bestehende Skripte liegen in `skripte/` (Dateinamen „Skripte X bis Y.md“, dazu immer eine gleichnamige .docx) — wiederhole keine Idee.
+und was bei uns funktioniert) `international.md` (was in den USA und international trägt, **Hauptquelle**), `markt.md` (Markt allgemein) `zielgruppen.md` (Personas, Provokations-Regeln) und `themen.md` (Themen-Pool und Erlaubnis-Raster für Steuern, Immobilien, Aktien/Krypto, Versicherungen), `langform.md` (Langform zerlegen, Hook-Block, Fragenbank), `emotion.md` (wie Wissen berührt: Gefühlshebel, emotionaler Bogen, Konzept Kinderstimme). Bestehende Skripte liegen in `skripte/` (Dateinamen „Skripte X bis Y.md“, dazu immer eine gleichnamige .docx) — wiederhole keine Idee.
 
 ## Ablauf
 
@@ -109,13 +109,29 @@ nach `emotion.md`: ein Gefühlshebel pro Video, Bogen Welt → Bruch → Frage �
   2) Angestellte Fachkräfte (MFA, ZFA, Pflege, PFA, PTA, Physio angestellt, Hebamme), 3) Ärzte und Gutverdiener
   (Assistenzarzt bis Facharzt, Oberarzt, Chirurg, Radiologe, Chefarzt). Wo sinnvoll, ein Thema in drei Varianten
   schreiben: „Wenn ich eine Physiopraxis hätte …“, „Wenn ich MFA wäre …“, „Wenn ich Oberarzt wäre …“.
-- **Jedes Skript nennt eine Zielgruppe** (MFA, ZFA, Pflegefachkraft, Assistenzarzt, Facharzt/Oberarzt,
-  Medizinstudent/PJ, PTA, Hebamme, Physiotherapeut). Sie wird im ersten Satz oder im Titel angesprochen
-  („Wenn du MFA bist …“). Bei Themen für alle trotzdem eine Gruppe als Beispiel wählen.
+- **Die Zielgruppe wird NIE angeredet** (nicht „Ärzte“, „MFA“, „du als …“, „Wenn du MFA bist“).
+  Wer gemeint ist, merkt es an der Szene. Die Gruppe steht nur im Skript-Kopf, nicht im Text.
+- **Drei Ringe:** Hook aus dem äußeren Ring (betrifft jeden Arbeitnehmer oder Patienten: Gehaltszettel,
+  Steuern, Medikamentenpreise), Beispiel aus dem inneren Ring (Klinik, Praxis, Apotheke). So schauen
+  auch andere zu, und Heilberufler erkennen sich trotzdem.
 - **Kein Fachwort ohne Übersetzung.** Erst die Alltagssprache, das Fachwort höchstens danach.
   Beispiel: nicht „Die Beitragsbemessungsgrenze steigt“, sondern „Bis zu diesem Gehalt wachsen deine
   Beiträge mit, und die Grenze steigt 2027“. Übersetzungen siehe Glossar in der Content-Matrix.
 - Im Skript-Kopf eine Zeile `ÜBERSETZT:` mit den verwendeten Fachwörtern und ihrer Alltagsfassung.
+
+## Hook-Regeln (Stand 07.12.2026, ersetzt ältere Hook-Beispiele mit Anrede)
+
+- **Überschrift = Ort + Zeit + Ding**, höchstens 6 Wörter, wie ein Filmuntertitel:
+  „02:47, Dienst vorbei“, „Teamsitzung, Freitag 7:55“, „Girokonto, 27. des Monats“, „HV-Tisch, Lieferengpass“.
+- **Ein Ding im Bild, das nur die Gruppe kennt:** Gehaltszettel nach dem Dienst, Dienstplan, Praxis-WhatsApp,
+  Notdienst-Handy, Obstkorb in der Teamsitzung, leeres Regal in der Apotheke.
+- **Erster Satz klingt wie Kaffeeküche, nicht wie Kurs:** kurz, trocken, leicht schief.
+  „Auf dem Girokonto passiert nichts. Das ist genau das Problem.“
+- **Verboten (klingt nach KI):** „Nicht X, sondern Y“, Dreierlisten, „Das sagt dir keiner“, Doppelpunkt-
+  Überschriften, Anrede der Zielgruppe.
+- **Test:** Würde das jemand so in der Teeküche sagen? Sonst neu.
+- **Fisher-Prinzip:** Nutzen zuerst, nicht verkaufen. Pro Video ein Satz, den man noch am selben Tag
+  benutzen kann (z. B. im Gehaltsgespräch). Ruhiger Ton, kein Finanzheini.
 
 ## Harte Regeln
 

@@ -21,7 +21,7 @@ https://claude.ai/artifact/7BxoF2hT3tVqKQssokNKQb
 
 ## Hook-Muster
 
-Zahl-Schock · Mythos-Bruch · Identität zuerst · Teuerster Fehler · Frist · Zwei Menschen ·
+Szene statt Anrede (Ort + Zeit + Ding) · Zahl-Schock · Mythos-Bruch · Teuerster Fehler · Frist · Zwei Menschen ·
 Ergebnis zuerst · Schätzfrage · Unpopuläre Meinung · POV-Sketch · Insider-Blick
 
 ## Formate
@@ -69,3 +69,12 @@ zeigen kein klares Muster nach Uhrzeit (Top-Reels liefen um 08:37, 15:56, 17:15,
 - Mo–Do 6:30–7:30 (vor Dienstbeginn), 12:30–13:30 (Mittagspause), 20:00–21:30 (nach Spätdienst)
 - So 19:00–21:00
 Prüfen: Instagram-App → Professional Dashboard → Follower → „Aktivste Zeiten“.
+
+## Neuere Auswertung (Metricool, 28 Reels 15.09.–26.10.2026, aus dem Parallel-Chat)
+
+- Reichweite Median 454; Humor-Reels Median 1.245, Info/News/CTA-Reels Median 309.
+- Skip-Rate zu Reichweite: −0,87.
+- Kommentare gesamt: 2. „Schreib es in die Kommentare“ brachte 0 → Kommentar-CTAs streichen.
+- Shares: 97, davon 36 in zwei Reels. Pflege-Reels berühren, werden aber kaum geteilt (1 pro 1.000);
+  Humor 4 pro 1.000. „Tagge die Person, ohne die nichts läuft“ kam auf 1,6 % Shares.
+- Folge: CTA = konkrete Person markieren/weiterleiten oder DM-Stichwort, nicht Kommentar-Frage.
