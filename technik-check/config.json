@@ -172,5 +172,7 @@
     "fehlleitung_hinweis": "HubSpot-Anlagezeitpunkte von Website-Kontakten, die nachweislich von Hand nach Close uebernommen wurden (26.11.2026). Keine Personendaten."
   },
   "cookiebot_cbid": "6477c0c3-516c-49c3-abd9-a5f300a06150",
-  "calendly_link_website": "https://calendly.com/finanz-medizin"
+  "calendly_link_website": "https://calendly.com/finanz-medizin",
+  "gtm_id": "GTM-T2KGZ25V",
+  "gtm_konversion_event": "fm_lead"
 }

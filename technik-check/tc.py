@@ -496,6 +496,100 @@ def p_sitemap_links(h: Http, modus: str):
     return aus
 
 
+def _seo_werte(text: str) -> dict:
+    def eins(muster):
+        m = re.search(muster, text, flags=re.I | re.S)
+        return html.unescape(m.group(1)).strip() if m else ""
+    return {
+        "title": eins(r"<title[^>]*>(.*?)</title>"),
+        "description": eins(r'<meta\s+name=["\']description["\']\s+content=["\'](.*?)["\']'),
+        "canonical": eins(r'<link\s+rel=["\']canonical["\']\s+href=["\'](.*?)["\']'),
+        "robots": eins(r'<meta\s+name=["\']robots["\']\s+content=["\'](.*?)["\']').lower(),
+        "h1": len(re.findall(r"<h1\b", text, flags=re.I)),
+        "img_ohne_alt": len([t for t in re.findall(r"<img\b[^>]*>", text, flags=re.I) if not re.search(r"\salt=", t)]),
+    }
+
+
+def p_seo_crawl(h: Http):
+    """Technischer SEO-Crawl der Live-Seite: nur GET-Abrufe, keine Nebenwirkungen."""
+    try:
+        sm = h("GET", BASIS + CFG["sitemap"]).text
+        urls = re.findall(r"<loc>([^<]+)</loc>", sm)
+    except Exception as e:  # noqa: BLE001
+        return [ergebnis("seo_crawl", "SEO", "Technischer SEO-Crawl", UNGEPRUEFT, "Sitemap lesen", f"nicht abrufbar: {e}"[:150])]
+    fehler, hinweise, titel = [], [], {}
+    for u in urls:
+        pfad = urlparse(u).path or "/"
+        try:
+            r = h("GET", u, versuche=2)
+        except Exception as e:  # noqa: BLE001
+            fehler.append(f"{pfad}: nicht abrufbar ({e})"[:90])
+            continue
+        if r.status_code != 200:
+            fehler.append(f"{pfad}: HTTP {r.status_code} (Sitemap darf nur 200-Seiten enthalten)")
+            continue
+        w = _seo_werte(r.text)
+        if "noindex" in w["robots"]:
+            fehler.append(f"{pfad}: noindex, steht aber in der Sitemap")
+        if w["canonical"] != u:
+            fehler.append(f"{pfad}: Canonical {w['canonical'] or 'fehlt'}")
+        if not w["title"]:
+            fehler.append(f"{pfad}: Title fehlt")
+        else:
+            titel.setdefault(w["title"], []).append(pfad)
+        if not w["description"]:
+            hinweise.append(f"{pfad}: Meta-Description fehlt")
+        if w["h1"] != 1:
+            hinweise.append(f"{pfad}: {w['h1']} H1")
+        if w["img_ohne_alt"]:
+            hinweise.append(f"{pfad}: {w['img_ohne_alt']} Bild(er) ohne alt")
+    for t, pfade in titel.items():
+        if len(pfade) > 1:
+            hinweise.append("doppelter Title: " + ", ".join(pfade))
+    # robots.txt darf die Seite nicht sperren und soll auf die Sitemap zeigen
+    try:
+        rob = h("GET", BASIS + "/robots.txt").text
+        gruppe = re.split(r"(?im)^user-agent:\s*\*\s*$", rob)
+        if len(gruppe) > 1 and re.search(r"(?im)^disallow:\s*/\s*$", gruppe[1].split("User-agent")[0]):
+            fehler.append("robots.txt sperrt die ganze Seite (Disallow: /)")
+        if "sitemap:" not in rob.lower():
+            hinweise.append("robots.txt nennt keine Sitemap")
+    except Exception as e:  # noqa: BLE001
+        hinweise.append(f"robots.txt nicht abrufbar ({e})"[:90])
+    st = FEHLER if fehler else WARN if hinweise else OK
+    return [ergebnis("seo_crawl", "SEO", "Technischer SEO-Crawl (Indexierung, Canonical, Title, H1, Alt-Texte)", st,
+                     f"{len(urls)} Sitemap-Seiten und robots.txt abgerufen",
+                     "alle Seiten indexierbar, selbstreferenzielles Canonical, Title/Description/H1 vorhanden"
+                     if st == OK else "; ".join((fehler + hinweise)[:12]),
+                     auswirkung="" if st == OK else "Seiten werden falsch oder gar nicht bei Google indexiert",
+                     schritt="" if st == OK else "Im Repo finanz-medizin korrigieren; tools/seo_audit.py zeigt dieselben Punkte lokal (Freigabe noetig)")]
+
+
+def p_gtm(h: Http):
+    """Prueft den veroeffentlichten GTM-Container (oeffentliche Datei gtm.js, nur lesen)."""
+    gid = CFG.get("gtm_id", "")
+    if not gid:
+        return [ergebnis("gtm", "Tracking", "GTM-Container", UNGEPRUEFT, "–", "gtm_id fehlt in config.json")]
+    try:
+        r = h("GET", f"https://www.googletagmanager.com/gtm.js?id={gid}", versuche=2)
+    except Exception as e:  # noqa: BLE001
+        return [ergebnis("gtm", "Tracking", "GTM-Container", UNGEPRUEFT, "gtm.js abrufen", str(e)[:150])]
+    if r.status_code != 200:
+        return [ergebnis("gtm", "Tracking", "GTM-Container veroeffentlicht", FEHLER, "gtm.js abrufen", f"HTTP {r.status_code}",
+                         auswirkung="Kein Tracking ueber GTM", schritt="Container in GTM veroeffentlichen")]
+    t = r.text
+    ver = re.search(r'"version"\s*:\s*"(\d+)"', t)
+    ga4 = CFG.get("ga4_mess_id", "") in t
+    lead = CFG.get("gtm_konversion_event", "fm_lead") in t
+    st = OK if ga4 and lead else WARN
+    fehlt = [n for n, ok in (("GA4-Tag " + CFG.get("ga4_mess_id", ""), ga4),
+                              ("Trigger fuer Ereignis " + CFG.get("gtm_konversion_event", "fm_lead"), lead)) if not ok]
+    return [ergebnis("gtm", "Tracking", "GTM-Container: GA4 und Lead-Konversion", st, f"gtm.js?id={gid} gelesen",
+                     f"Version {ver.group(1) if ver else '?'}; " + ("GA4 und Lead-Trigger vorhanden" if st == OK else "fehlt: " + ", ".join(fehlt)),
+                     auswirkung="" if st == OK else "Anfragen werden nicht als Konversion gemessen (wichtig fuer Ads)",
+                     schritt="" if st == OK else "In GTM: Trigger Benutzerdefiniertes Ereignis 'fm_lead' + GA4-Ereignis/Ads-Konversion anlegen und veroeffentlichen")]
+
+
 def p_header(h: Http):
     try:
         r = h("GET", BASIS + "/")
@@ -771,6 +865,8 @@ def kmd_pruefen(a):
     if tiefe_von(modus) >= 2:
         lauf("links", p_sitemap_links, h, modus)
         lauf("header", p_header, h)
+        lauf("seo_crawl", p_seo_crawl, h)
+        lauf("gtm", p_gtm, h)
 
     # Bestaetigung: kritische Fehler nach 60 s erneut messen
     kritisch = [e for e in ergebnisse if e["kritisch"] and e["status"] == FEHLER]
