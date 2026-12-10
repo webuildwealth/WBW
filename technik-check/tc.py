@@ -405,13 +405,13 @@ def p_slots(h: Http):
 
 def p_calendly_seite(h: Http):
     try:
-        r = h("GET", "https://calendly.com/finanz-medizin", versuche=2)
+        r = h("GET", CFG.get("calendly_link_website") or "https://calendly.com/finanz-medizin", versuche=2)
         st = OK if r.status_code == 200 else WARN
         beleg = f"HTTP {r.status_code}"
     except Exception as e:  # noqa: BLE001
         st, beleg = UNGEPRUEFT, f"nicht abrufbar: {e}"[:150]
     return [ergebnis("calendly_seite", "Terminstrecke", "Calendly-Buchungsseite erreichbar", st,
-                     "GET calendly.com/finanz-medizin (Link aus dem Finanz-Befund)", beleg,
+                     f"GET {CFG.get('calendly_link_website', '')} (Link aus Finanz-Befund und Close-Vorlage)", beleg,
                      tiefe="Nur Erreichbarkeit; freie Termine siehe Calendly-Abfrage; es wird nichts gebucht")]
 
 
@@ -1122,7 +1122,8 @@ def bewerte_dienste(d: dict, modus: str, vorher: dict, simuliere=()):
         st = OK if cl.get("event_aktiv") and frei else WARN
         aktuell = str(cl.get("scheduling_url") or "").rstrip("/")
         verlinkt = CFG.get("calendly_link_website", "").rstrip("/")
-        if aktuell and verlinkt and aktuell != verlinkt:
+        # Feste Termin-Links (calendly.com/d/...) gehoeren nicht zur Konto-Adresse, kein Vergleich.
+        if aktuell and verlinkt and "/d/" not in verlinkt and aktuell != verlinkt:
             aus.append(ergebnis("calendly_link", "Terminstrecke", "Calendly-Link auf der Website passt zum Konto", WARN,
                                 "Calendly-Adresse des Kontos gegen den Link im Finanz-Befund",
                                 f"Konto: {aktuell}; Website/Vorlagen verlinken: {verlinkt}",
