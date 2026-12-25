@@ -6,26 +6,23 @@ den Livegang.
 
 ---
 
-## 1 · Cookiebot — ERLEDIGT
+## 1 · CookieConsent v3 — ERLEDIGT
 
-Die Domain Group ID **`dc9e5b3c-0d46-44ba-9432-5a00df77d01b`** ist eingetragen:
-zwölfmal im Projekt — je einmal das `uc.js`-Skript im `<head>` aller zehn
-Seiten, dazu das `cd.js`-Deklarationsskript in `cookie-richtlinie.html` und in
-`datenschutz.html` (Abschnitt 11).
+Das Einwilligungsbanner läuft mit **vanilla-cookieconsent 3.3.1** (MIT) und
+wird lokal ausgeliefert:
 
-**Offen bleibt:** In Cookiebot einen ersten **Scan** der Domain auslösen. Erst
-danach füllen sich die Cookie-Tabellen auf beiden Seiten; vorher bleiben sie
-leer.
+- `assets/vendor/cookieconsent/` — `cookieconsent.umd.js`, `cookieconsent.css`,
+  `LICENSE`, Versionshinweis
+- `assets/js/cookie-consent-init.js` — deutsche Texte, Kategorien, Consent Mode,
+  Nachladen von GTM, GA4 und Clarity
+- `assets/css/cookie-consent-theme.css` — Markenfarben
 
-**Kategorien prüfen.** Cookiebot ordnet gefundene Cookies nach dem Scan
-automatisch ein. Kontrollieren Sie, dass `_clck`/`_clsk` (Clarity) und
-`_ga`/`_ga_*` (Analytics) unter *Statistik* landen und nicht unter *Notwendig*.
+Es gibt keine Domain Group ID und keinen Scan. Die Cookie-Übersicht steht
+von Hand in `cookie-richtlinie.html` und in den Einstellungen des Banners.
 
-Das ist hier weniger kritisch als bei einem gewöhnlichen Einbau: Beide Dienste
-werden erst geladen, wenn Cookiebot *Statistik* meldet, eine falsche Einordnung
-könnte sie also nicht vorzeitig starten. Sie stünde aber falsch in der
-Cookie-Erklärung auf der Cookie-Richtlinie — und die ist eine Zusage an den
-Besucher.
+**Kategorien:** *Notwendig* (`readOnly`), *Statistik* (Standard aus),
+*Marketing* (Standard aus). `_ga`/`_ga_*` und `_clck`/`_clsk` gehören zu
+Statistik.
 
 ---
 
@@ -33,13 +30,14 @@ Besucher.
 
 ### 2.1 Container und Google-Tag — ERLEDIGT
 
-Die Container-ID **`GTM-T2KGZ25V`** ist eingetragen, zwanzigmal: pro Seite
-zweimal, einmal im Head-Snippet und einmal im `noscript`-iframe im Body. Das
+Die Container-ID **`GTM-T2KGZ25V`** ist in `assets/js/cookie-consent-init.js`
+eingetragen. Das `noscript`-iframe entfällt: Ohne JavaScript kann niemand
+einwilligen, und der Pixel würde sonst ohne Einwilligung feuern. Das
 ist derselbe Container wie im Installationsdialog (Konto 6375131432, Container
 263232396, Arbeitsbereich „www.finanz-medizin.com").
 
-Die GA4-Mess-ID **`G-HXRCEKDVBD`** wird zusätzlich direkt auf der Seite geladen
-(`gtag.js`), ebenfalls auf allen zehn Seiten. `GT-NFRN2LGK` ist **kein zweiter
+Die GA4-Mess-ID **`G-HXRCEKDVBD`** wird zusätzlich direkt geladen
+(`gtag.js`), gesteuert über dieselbe Init-Datei. `GT-NFRN2LGK` ist **kein zweiter
 Dienst**, sondern die zweite Kennung desselben Google-Tags „finanz-medizin";
 eine der beiden genügt, eingetragen ist die Mess-ID.
 
@@ -66,53 +64,41 @@ GTM → *Tags* → nach `G-HXRCEKDVBD` suchen:
 
 * **Kein Treffer:** nichts zu tun. Der direkte Einbau misst, der Container ist
   für Clarity und spätere Tags da. Das ist der derzeit angenommene Zustand.
-* **Ein Treffer:** entweder das Tag im Container löschen — oder in allen zehn
-  HTML-Seiten den Block `starteGa4()` samt seinem Aufruf in `pruefeUndStarte()`
-  entfernen. Nicht beides behalten, ohne sich auf die Dublettenerkennung zu
+* **Ein Treffer:** entweder das Tag im Container löschen — oder in
+  `assets/js/cookie-consent-init.js` `starteGa4()` samt Aufruf entfernen.
+  Nicht beides behalten, ohne sich auf die Dublettenerkennung zu
   verlassen. Wird der direkte Einbau entfernt, muss das GA4-Tag im Container
   eine Einwilligungsbedingung auf `analytics_storage` bekommen (wie beim
   Clarity-Tag in Abschnitt 2.4) — sonst misst es bereits, sobald der Container
   mit reiner Marketing-Einwilligung lädt.
 
-#### Warum an den Skripten `data-cookieconsent="ignore"` steht
+#### Consent-Mode-Standard im HTML
 
-Cookiebots Auto-Blocking erkennt GTM- und Consent-Mode-Snippets und hält sie
-von sich aus an. Genau das darf hier **nicht** passieren:
-
-* Der Consent-Mode-Block muss laufen, *bevor* eine Entscheidung vorliegt —
-  er ist es ja, der alles auf `denied` setzt. Blockiert stünde der Standard
-  erst nach der Einwilligung, also zu spät, um irgendetwas zu verhindern.
-* Der Ladeblock prüft die Einwilligung selbst. Blockiert Cookiebot ihn
-  zusätzlich, hängt der Start an zwei Bedingungen statt an einer, und eine
-  falsche Einstufung des Snippets würde die Messung stillschweigend abschalten.
-
-Das Attribut hebelt nichts aus: Geladen wird nach wie vor erst, wenn Cookiebot
-eine Einwilligung meldet. Nachprüfbar in Abschnitt 5.2.
+Jede Seite setzt den Consent-Mode-Standard inline im `<head>`, bevor ein
+Google-Tag laden kann. CookieConsent aktualisiert die Signale danach in
+`onFirstConsent`, `onConsent` und `onChange`.
 
 ### 2.2 Consent Mode im Container aktivieren
 
 *Container-Einstellungen* → **Einwilligungsübersicht** einschalten. Damit
 zeigt der GTM pro Tag an, ob eine Einwilligungsprüfung hinterlegt ist.
 
-Der Default-Block liegt bereits im HTML — er setzt alle sieben Typen
-(`ad_storage`, `ad_user_data`, `ad_personalization`, `analytics_storage`,
-`functionality_storage`, `personalization_storage`, `security_storage`)
-auf `denied` mit `wait_for_update: 500`. Im GTM ist dafür **nichts** mehr
-einzurichten; ein zweiter Default-Block im Container würde den ersten
-überschreiben und die Reihenfolge unklar machen.
+Der Default-Block liegt bereits im HTML — er setzt
+`ad_storage`, `ad_user_data`, `ad_personalization`, `analytics_storage`,
+`functionality_storage` und `personalization_storage` auf `denied`,
+`security_storage` auf `granted`, mit `wait_for_update: 500`. Im GTM ist dafür
+**nichts** mehr einzurichten; ein zweiter Default-Block im Container würde den
+ersten überschreiben und die Reihenfolge unklar machen.
 
 #### Der Container lädt erst nach der Einwilligung
 
 Das GTM-Snippet auf dieser Website weicht bewusst vom Standard ab: Es lädt
 `gtm.js` **nicht** sofort, sondern wartet auf ein Einwilligungssignal von
-Cookiebot (Statistik oder Marketing).
+CookieConsent (Statistik oder Marketing).
 
 Grund: Schon das Anfordern von `gtm.js` überträgt die IP-Adresse des Besuchers
-an Google. Das Standard-Snippet verlässt sich darauf, dass Cookiebots
-Auto-Blocking die Einfügung zur Laufzeit abfängt. Das funktioniert meistens —
-aber „meistens" ist bei § 25 TDDDG die falsche Kategorie, und die
-Datenschutzerklärung sagt ausdrücklich zu, dass der Container erst nach der
-Einwilligung geladen wird.
+an Google. Deshalb wird der Container erst nach der Einwilligung angefordert.
+Die Datenschutzerklärung sagt das ausdrücklich zu.
 
 **Was das kostet:** Ohne geladenen Container erreichen auch die
 `denied`-Signale des Consent Mode Google nicht. Die cookielose Modellierung
@@ -132,25 +118,23 @@ am Ende der Funktion ersetzen durch
   starteGtm();
 ```
 
-Dann lädt der Container wie im Standard-Snippet sofort, und Cookiebot hält
-lediglich die einzelnen Tags zurück. **Wird das geändert, muss auch Abschnitt 7
-der Datenschutzerklärung angepasst werden** — dort steht sonst eine Zusage, die
-nicht mehr stimmt.
+Dann lädt der Container wie im Standard-Snippet sofort; die einzelnen Tags
+müssen dann über den Consent Mode zurückgehalten werden. **Wird das geändert,
+muss auch Abschnitt 7 der Datenschutzerklärung angepasst werden** — dort steht
+sonst eine Zusage, die nicht mehr stimmt.
 
-### 2.3 Cookiebot-Vorlage einbinden
+### 2.3 Consent Mode im Container
 
-1. GTM → *Vorlagen* → **Vorlagengalerie durchsuchen** → „Cookiebot CMP".
-2. Vorlage hinzufügen, dann als Tag anlegen:
-   - **Tag-Typ:** Cookiebot CMP
-   - **Domain Group ID:** Ihre CBID aus Schritt 1
-   - **Trigger:** *Consent Initialization – All Pages*
-   - **Tag-Reihenfolge:** ganz oben (Consent Initialization feuert vor allem anderen)
+Eine CMP-Vorlage im GTM ist nicht nötig. CookieConsent setzt den Consent Mode
+bereits auf der Seite. Im Container nur die Einwilligungsübersicht einschalten
+(Abschnitt 2.2) und eigene Tags an `analytics_storage` bzw. die Ads-Signale
+binden.
 
 ### 2.4 Microsoft Clarity — ERLEDIGT
 
-Die Projekt-ID **`yd2puqee2j`** ist eingetragen, auf allen zehn Seiten, hinter
-demselben Tor wie Google Analytics: geladen wird `clarity.ms/tag/yd2puqee2j`
-erst bei Einwilligung in die Kategorie **Statistik**.
+Die Projekt-ID **`yd2puqee2j`** ist in `assets/js/cookie-consent-init.js`
+eingetragen, hinter demselben Tor wie Google Analytics: geladen wird
+`clarity.ms/tag/yd2puqee2j` erst bei Einwilligung in die Kategorie **Statistik**.
 
 Anders als ursprünglich geplant steht Clarity damit **nicht** als
 benutzerdefiniertes HTML-Tag im Container. Der Grund ist derselbe wie bei GA4:
@@ -234,8 +218,7 @@ entfernen.
 ### Auftragsverarbeitungsverträge
 
 Die Erklärung sagt zu, dass sie bestehen. Einzulösen bei: Netlify, Close,
-Google (Cloud + Tag Manager), **Usercentrics/Cookiebot** und **Microsoft**
-(Clarity). Die letzten beiden sind neu hinzugekommen.
+Google (Cloud + Tag Manager) und **Microsoft** (Clarity).
 
 ---
 
@@ -285,14 +268,19 @@ der Anschrift wandert dann unter den Text der Spalte daneben.
 
 ## 4 · Was sich an der Auslieferung geändert hat
 
-Die Content-Security-Policy in `netlify.toml` war zuvor vollständig auf
-`'self'` gestellt — die Seite lud ausschließlich eigene Dateien. Cookiebot und
-GTM hätten darunter **nicht geladen**, ohne dass es auffällt: Die Seite hätte
-normal ausgesehen, im Konsolen-Log wäre lediglich ein CSP-Verstoß erschienen.
+Die Content-Security-Policy in `netlify.toml` erlaubt für das Banner nur
+`'self'`: CookieConsent liegt unter `/assets/vendor/cookieconsent/`. GTM, GA4
+und Clarity hätten ohne die jeweiligen Hosts **nicht geladen**, ohne dass es
+auffällt: Die Seite hätte normal ausgesehen, im Konsolen-Log wäre lediglich
+ein CSP-Verstoß erschienen.
 
-Freigegeben ist jetzt genau, was die eingebauten Dienste brauchen — Cookiebot,
-GTM, GA4 und Clarity. Nichts davon lädt ohne Einwilligung: Die CSP *erlaubt*
-nur, blockiert wird von Cookiebot.
+Freigegeben ist genau, was die eingebauten Dienste nach einer Einwilligung
+brauchen — GTM, GA4 und Clarity. Nichts davon lädt ohne Einwilligung: Die CSP
+*erlaubt* nur, das Nachladen steuert `cookie-consent-init.js`.
+
+Liegt im GTM-Container ein Meta-Pixel, blockiert die CSP `connect.facebook.net`
+weiterhin, bis Sie den Host bewusst ergänzen. Das Banner selbst braucht keine
+fremde Domain.
 
 Wollen Sie später ein weiteres Werkzeug über den GTM einbinden, muss dessen
 Host in `netlify.toml` ergänzt werden — sonst blockiert die CSP es stillschweigend.
@@ -319,7 +307,7 @@ schon im Browser und Sie sehen ein falsches Ergebnis.
 1. F12 → Reiter **Application** → links **Storage** → **Cookies** →
    `https://finanz-medizin.com`
 2. Seite laden, Banner **stehen lassen** — nichts anklicken.
-3. **Erwartung:** höchstens `CookieConsent` von Cookiebot selbst. Wenn Sie noch
+3. **Erwartung:** höchstens `cc_cookie` von CookieConsent selbst. Wenn Sie noch
    nicht entschieden haben, kann auch dieses fehlen.
 
    **Nicht vorhanden sein dürfen:** `_ga`, `_gid`, `_gat` (Google Analytics),
@@ -347,7 +335,7 @@ von dieser Website selbst, ohne Personenbezug, ohne Übertragung.
    | `google-analytics` | **keine Zeile** | Zeilen (aus der EU an `region1.`) |
    | `gtag/js` | **keine Zeile** | eine Zeile mit `id=G-HXRCEKDVBD` |
    | `googletagmanager` | **keine Zeile** | `gtm.js`, `gtag/js` |
-   | `cookiebot` | `uc.js` — korrekt, das ist das Banner | ebenso |
+   | `cookieconsent` | lokale Dateien unter `/assets/vendor/cookieconsent/` | ebenso |
 
    Anders als bei einem Standard-GTM-Einbau darf hier vor der Einwilligung
    **gar keine** Zeile mit `googletagmanager` erscheinen — siehe Abschnitt 2.2.
@@ -365,9 +353,8 @@ von dieser Website selbst, ohne Personenbezug, ohne Übertragung.
 3. Banner muss sich erneut öffnen. Alles ablehnen.
 4. Seite neu laden → `_clck` und `_clsk` müssen verschwunden sein.
 
-Wird der Knopf gar nicht angezeigt, ist Cookiebot nicht geladen — dann blendet
-die Seite ihn absichtlich aus, statt eine tote Schaltfläche zu zeigen. Prüfen
-Sie in dem Fall zuerst, ob die CBID aus Schritt 1 wirklich eingetragen ist.
+Der Knopf ruft `CookieConsent.showPreferences()` auf. Öffnet sich nichts,
+prüfen Sie in der Konsole, ob `assets/js/cookie-consent-init.js` geladen wurde.
 
 ### 5.4 GTM-Vorschaumodus
 
