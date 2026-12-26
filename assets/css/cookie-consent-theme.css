@@ -1,0 +1,78 @@
+/* ==========================================================================
+   CookieConsent v3 — Markenfarben von finanz-medizin.com
+   Die Plugin-Variablen sitzen auf #cc-main. site.css definiert die Marke
+   auf :root; diese Datei wird danach geladen und überschreibt nur das Banner.
+   ========================================================================== */
+
+#cc-main {
+  --cc-font-family: var(--font-body, "Inter", ui-sans-serif, system-ui, sans-serif);
+  --cc-modal-border-radius: 1rem;
+  --cc-btn-border-radius: 999px;
+  --cc-modal-margin: 1.1rem;
+  --cc-bg: #ffffff;
+  --cc-primary-color: var(--navy-900, #071B32);
+  --cc-secondary-color: var(--ink-soft, #3D5064);
+  --cc-separator-border-color: rgba(12, 44, 79, 0.12);
+  --cc-overlay-bg: rgba(7, 27, 50, 0.55);
+  --cc-link-color: var(--navy-700, #11395F);
+
+  /* Beide Hauptaktionen gleich gewichtet: gleiche Fläche, gleiche Schrift,
+     gleiche Rahmenstärke. „Nur notwendige“ ist kein Textlink. */
+  --cc-btn-primary-bg: var(--navy-800, #0C2C4F);
+  --cc-btn-primary-color: #ffffff;
+  --cc-btn-primary-border-color: var(--navy-800, #0C2C4F);
+  --cc-btn-primary-hover-bg: var(--navy-700, #11395F);
+  --cc-btn-primary-hover-color: #ffffff;
+  --cc-btn-primary-hover-border-color: var(--navy-700, #11395F);
+
+  --cc-btn-secondary-bg: #ffffff;
+  --cc-btn-secondary-color: var(--navy-800, #0C2C4F);
+  --cc-btn-secondary-border-color: var(--navy-800, #0C2C4F);
+  --cc-btn-secondary-hover-bg: var(--navy-050, #EDF2F7);
+  --cc-btn-secondary-hover-color: var(--navy-900, #071B32);
+  --cc-btn-secondary-hover-border-color: var(--navy-800, #0C2C4F);
+
+  --cc-toggle-on-bg: var(--navy-800, #0C2C4F);
+  --cc-toggle-off-bg: #6B7B8C;
+  --cc-toggle-on-knob-bg: #ffffff;
+  --cc-toggle-off-knob-bg: #ffffff;
+  --cc-toggle-readonly-bg: #D6E1EC;
+  --cc-toggle-readonly-knob-bg: #ffffff;
+  --cc-toggle-readonly-knob-icon-color: #6F93B4;
+
+  --cc-cookie-category-block-bg: var(--navy-050, #EDF2F7);
+  --cc-cookie-category-block-border: var(--navy-050, #EDF2F7);
+  --cc-cookie-category-block-hover-bg: #E4EBF3;
+  --cc-cookie-category-block-hover-border: #E4EBF3;
+  --cc-footer-bg: var(--ivory, #F4F0EF);
+  --cc-footer-color: var(--ink-soft, #3D5064);
+  --cc-footer-border-color: rgba(12, 44, 79, 0.12);
+}
+
+#cc-main .cm,
+#cc-main .pm {
+  box-shadow: 0 24px 60px -24px rgba(7, 27, 50, 0.45);
+  border: 1px solid rgba(12, 44, 79, 0.1);
+}
+
+#cc-main .cm__title,
+#cc-main .pm__title {
+  font-family: var(--font-display, "Manrope", ui-sans-serif, system-ui, sans-serif);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+#cc-main .cm__btn,
+#cc-main .pm__btn {
+  font-weight: 650;
+  min-height: 2.75rem;
+}
+
+#cc-main .cm__btn + .cm__btn,
+#cc-main .pm__btn + .pm__btn {
+  margin-left: 0.5rem;
+}
+
+#cc-main a {
+  text-underline-offset: 0.15em;
+}

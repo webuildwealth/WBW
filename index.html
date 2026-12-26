@@ -5,148 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
 <!-- ==========================================================================
-     1. Cookiebot (CMP) — muss vor allen anderen Skripten stehen.
-        data-blockingmode="auto" lässt Cookiebot Tracking-Skripte selbst
-        blockieren, bis eine Einwilligung vorliegt.
+     1. Google Consent Mode v2 — Standard auf "denied".
+        Muss vor jedem Google-Tag laufen. wait_for_update gibt dem lokal
+        ausgelieferten CookieConsent Zeit, eine bereits gespeicherte
+        Einwilligung nachzureichen, ohne dass solange gemessen wird.
      ========================================================================== -->
-<script id="Cookiebot"
-        src="https://consent.cookiebot.com/uc.js"
-        data-cbid="dc9e5b3c-0d46-44ba-9432-5a00df77d01b"
-        data-blockingmode="auto"
-        type="text/javascript"></script>
-
-<!-- ==========================================================================
-     2. Google Consent Mode v2 — Standard auf "denied".
-        Muss VOR dem GTM-Container laufen, sonst feuern Tags einmal, bevor der
-        Standard greift. wait_for_update gibt Cookiebot Zeit, eine bereits
-        erteilte Einwilligung nachzureichen, ohne dass solange gemessen wird.
-
-        data-cookieconsent="ignore" ist hier Pflicht: Ohne das Attribut hielte
-        Cookiebots automatische Blockierung diesen Block selbst an. Der
-        "denied"-Standard stuende dann erst nach der Einwilligung — also genau
-        dann, wenn er nichts mehr schuetzt.
-     ========================================================================== -->
-<script data-cookieconsent="ignore">
+<script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){ dataLayer.push(arguments); }
   gtag('consent', 'default', {
-    ad_storage:             'denied',
-    ad_user_data:           'denied',
-    ad_personalization:     'denied',
-    analytics_storage:      'denied',
-    functionality_storage:  'denied',
-    personalization_storage:'denied',
-    security_storage:       'denied',
-    wait_for_update: 500
+    ad_storage:              'denied',
+    ad_user_data:            'denied',
+    ad_personalization:      'denied',
+    analytics_storage:       'denied',
+    functionality_storage:   'denied',
+    personalization_storage: 'denied',
+    security_storage:        'granted',
+    wait_for_update:         500
   });
   gtag('set', 'ads_data_redaction', true);
   gtag('set', 'url_passthrough', false);
 </script>
 
 <!-- ==========================================================================
-     3. Google Tag Manager, Google Analytics und Microsoft Clarity. Alle drei
-        werden hier geladen, nicht als Tag im Container — und alle drei erst
-        nach der Einwilligung (siehe SETUP.md, Abschnitt 2).
-
-        Abweichend vom Standard-Snippet lädt der Container NICHT sofort. Grund:
-        Schon das Anfordern von gtm.js überträgt die IP-Adresse des Besuchers an
-        Google. Das Standard-Snippet verlässt sich darauf, dass Cookiebot die
-        Einfügung zur Laufzeit abfängt — das tut es meistens, aber eben nicht
-        nachweisbar. Nachweisbar ist nur, was gar nicht erst passiert.
-
-        Deshalb wartet der Container hier auf ein ausdrückliches Signal von
-        Cookiebot und wird erst danach nachgeladen. Das deckt sich mit der
-        Zusage in der Datenschutzerklärung ("wird erst geladen, nachdem Sie
-        eingewilligt haben") und mit § 25 Abs. 1 TDDDG.
-
-        Nebenwirkung, die man kennen sollte: Ohne geladenen Container erreichen
-        auch die "denied"-Signale des Consent Mode Google nicht, es gibt also
-        keine cookielose Modellierung. Wer die möchte, ersetzt starteGtm() durch
-        einen unbedingten Aufruf — siehe SETUP.md, Abschnitt 2.2.
-
-        data-cookieconsent="ignore" haelt Cookiebots Auto-Blockierung von
-        diesem Ladeblock fern. Das ist keine Umgehung: Der Block prueft die
-        Einwilligung selbst (pruefeUndStarte) und laedt ohne sie nichts. Bliebe
-        er blockiert, haenge der Start zusaetzlich an Cookiebots eigener
-        Einstufung des Snippets — die Pruefung waere doppelt, der Zeitpunkt
-        unbestimmt und ein Fehler in der Einstufung wuerde die Messung
-        stillschweigend abschalten.
+     2. CookieConsent v3, selbst gehostet (vanilla-cookieconsent 3.3.1).
+        Banner, Consent-Mode-Updates und das Nachladen von GTM, GA4 und
+        Clarity liegen in assets/js/cookie-consent-init.js. Ohne Einwilligung
+        wird kein Tracking-Skript angefordert.
      ========================================================================== -->
-<script data-cookieconsent="ignore">
-(function (w, d, s, l, i) {
-  var gestartet = false;
-
-  function starteGtm() {
-    if (gestartet) return;
-    gestartet = true;
-    w[l] = w[l] || [];
-    w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
-    var f = d.getElementsByTagName(s)[0],
-        j = d.createElement(s),
-        dl = l != 'dataLayer' ? '&l=' + l : '';
-    j.async = true;
-    j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
-    f.parentNode.insertBefore(j, f);
-  }
-
-  /* Google-Tag (GA4). Dasselbe Tor wie beim Container: Das mitgelieferte
-     Standard-Snippet lädt gtag.js sofort und mit async — damit stünde eine
-     Messung, bevor jemand zugestimmt hat. Die Funktion gtag() ist bereits
-     oben im Consent-Mode-Block definiert und wird hier nur benutzt, nicht
-     neu angelegt; ein zweites Mal definiert überschriebe sie den Standard. */
-  var ga4Gestartet = false;
-
-  function starteGa4() {
-    if (ga4Gestartet) return;
-    ga4Gestartet = true;
-    var g = d.createElement(s);
-    g.async = true;
-    g.src = 'https://www.googletagmanager.com/gtag/js?id=G-HXRCEKDVBD';
-    d.getElementsByTagName(s)[0].parentNode.insertBefore(g, null);
-    w.gtag('js', new Date());
-    w.gtag('config', 'G-HXRCEKDVBD');
-  }
-
-  /* Microsoft Clarity. Dasselbe Tor wie bei GA4, aus demselben Grund: Schon
-     der Abruf von clarity.ms/tag überträgt die IP-Adresse an Microsoft, und
-     Clarity zeichnet Sitzungen auf — das ist kein Zählpixel, das man einmal
-     zu früh feuern lassen kann. Geladen wird erst bei Einwilligung in die
-     Kategorie Statistik.
-
-     clarity('consent') direkt danach ist kein Widerspruch, sondern die
-     Gegenprobe: Ohne diesen Aufruf liefe Clarity im cookielosen Notbetrieb,
-     obwohl die Einwilligung vorliegt. Wir melden ihm also genau den Stand,
-     den Cookiebot uns gemeldet hat. */
-  var clarityGestartet = false;
-
-  function starteClarity() {
-    if (clarityGestartet) return;
-    clarityGestartet = true;
-    w.clarity = w.clarity || function () { (w.clarity.q = w.clarity.q || []).push(arguments); };
-    var t = d.createElement(s);
-    t.async = true;
-    t.src = 'https://www.clarity.ms/tag/yd2puqee2j';
-    var y = d.getElementsByTagName(s)[0];
-    y.parentNode.insertBefore(t, y);
-    w.clarity('consent');
-  }
-
-  // Cookiebot meldet den Einwilligungsstand über diese Ereignisse. Statistik
-  // ODER Marketing genügt — für beides gibt es Tags im Container.
-  function pruefeUndStarte() {
-    var c = w.Cookiebot && w.Cookiebot.consent;
-    if (c && (c.statistics || c.marketing)) starteGtm();
-    if (c && c.statistics) { starteGa4(); starteClarity(); }
-  }
-
-  w.addEventListener('CookiebotOnAccept', pruefeUndStarte);
-  w.addEventListener('CookiebotOnConsentReady', pruefeUndStarte);
-  // Wiederkehrende Besucher: Cookiebot kann die gespeicherte Einwilligung
-  // bereits gesetzt haben, bevor dieses Skript seine Listener registriert.
-  d.addEventListener('DOMContentLoaded', pruefeUndStarte);
-  pruefeUndStarte();
-})(window, document, 'script', 'dataLayer', 'GTM-T2KGZ25V');
-</script>
+<link rel="stylesheet" href="assets/vendor/cookieconsent/cookieconsent.css">
+<link rel="stylesheet" href="assets/css/cookie-consent-theme.css">
+<script src="assets/vendor/cookieconsent/cookieconsent.umd.js" defer></script>
+<script src="assets/js/cookie-consent-init.js" defer></script>
 
 <script>document.documentElement.classList.add("js");</script>
 <title>Finanz-Medizin — Finanzberatung für Ärzte, Praxisinhaber und Praxisteams</title>
@@ -205,9 +95,6 @@
 </script>
 </head>
 <body>
-<!-- Google Tag Manager (noscript) -->
-<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-T2KGZ25V"
-height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
 
 <!-- ====================================================== NAVIGATION ==== -->

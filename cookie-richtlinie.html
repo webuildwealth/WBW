@@ -5,148 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
 <!-- ==========================================================================
-     1. Cookiebot (CMP) — muss vor allen anderen Skripten stehen.
-        data-blockingmode="auto" lässt Cookiebot Tracking-Skripte selbst
-        blockieren, bis eine Einwilligung vorliegt.
+     1. Google Consent Mode v2 — Standard auf "denied".
+        Muss vor jedem Google-Tag laufen. wait_for_update gibt dem lokal
+        ausgelieferten CookieConsent Zeit, eine bereits gespeicherte
+        Einwilligung nachzureichen, ohne dass solange gemessen wird.
      ========================================================================== -->
-<script id="Cookiebot"
-        src="https://consent.cookiebot.com/uc.js"
-        data-cbid="dc9e5b3c-0d46-44ba-9432-5a00df77d01b"
-        data-blockingmode="auto"
-        type="text/javascript"></script>
-
-<!-- ==========================================================================
-     2. Google Consent Mode v2 — Standard auf "denied".
-        Muss VOR dem GTM-Container laufen, sonst feuern Tags einmal, bevor der
-        Standard greift. wait_for_update gibt Cookiebot Zeit, eine bereits
-        erteilte Einwilligung nachzureichen, ohne dass solange gemessen wird.
-
-        data-cookieconsent="ignore" ist hier Pflicht: Ohne das Attribut hielte
-        Cookiebots automatische Blockierung diesen Block selbst an. Der
-        "denied"-Standard stuende dann erst nach der Einwilligung — also genau
-        dann, wenn er nichts mehr schuetzt.
-     ========================================================================== -->
-<script data-cookieconsent="ignore">
+<script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){ dataLayer.push(arguments); }
   gtag('consent', 'default', {
-    ad_storage:             'denied',
-    ad_user_data:           'denied',
-    ad_personalization:     'denied',
-    analytics_storage:      'denied',
-    functionality_storage:  'denied',
-    personalization_storage:'denied',
-    security_storage:       'denied',
-    wait_for_update: 500
+    ad_storage:              'denied',
+    ad_user_data:            'denied',
+    ad_personalization:      'denied',
+    analytics_storage:       'denied',
+    functionality_storage:   'denied',
+    personalization_storage: 'denied',
+    security_storage:        'granted',
+    wait_for_update:         500
   });
   gtag('set', 'ads_data_redaction', true);
   gtag('set', 'url_passthrough', false);
 </script>
 
 <!-- ==========================================================================
-     3. Google Tag Manager, Google Analytics und Microsoft Clarity. Alle drei
-        werden hier geladen, nicht als Tag im Container — und alle drei erst
-        nach der Einwilligung (siehe SETUP.md, Abschnitt 2).
-
-        Abweichend vom Standard-Snippet lädt der Container NICHT sofort. Grund:
-        Schon das Anfordern von gtm.js überträgt die IP-Adresse des Besuchers an
-        Google. Das Standard-Snippet verlässt sich darauf, dass Cookiebot die
-        Einfügung zur Laufzeit abfängt — das tut es meistens, aber eben nicht
-        nachweisbar. Nachweisbar ist nur, was gar nicht erst passiert.
-
-        Deshalb wartet der Container hier auf ein ausdrückliches Signal von
-        Cookiebot und wird erst danach nachgeladen. Das deckt sich mit der
-        Zusage in der Datenschutzerklärung ("wird erst geladen, nachdem Sie
-        eingewilligt haben") und mit § 25 Abs. 1 TDDDG.
-
-        Nebenwirkung, die man kennen sollte: Ohne geladenen Container erreichen
-        auch die "denied"-Signale des Consent Mode Google nicht, es gibt also
-        keine cookielose Modellierung. Wer die möchte, ersetzt starteGtm() durch
-        einen unbedingten Aufruf — siehe SETUP.md, Abschnitt 2.2.
-
-        data-cookieconsent="ignore" haelt Cookiebots Auto-Blockierung von
-        diesem Ladeblock fern. Das ist keine Umgehung: Der Block prueft die
-        Einwilligung selbst (pruefeUndStarte) und laedt ohne sie nichts. Bliebe
-        er blockiert, haenge der Start zusaetzlich an Cookiebots eigener
-        Einstufung des Snippets — die Pruefung waere doppelt, der Zeitpunkt
-        unbestimmt und ein Fehler in der Einstufung wuerde die Messung
-        stillschweigend abschalten.
+     2. CookieConsent v3, selbst gehostet (vanilla-cookieconsent 3.3.1).
+        Banner, Consent-Mode-Updates und das Nachladen von GTM, GA4 und
+        Clarity liegen in assets/js/cookie-consent-init.js. Ohne Einwilligung
+        wird kein Tracking-Skript angefordert.
      ========================================================================== -->
-<script data-cookieconsent="ignore">
-(function (w, d, s, l, i) {
-  var gestartet = false;
-
-  function starteGtm() {
-    if (gestartet) return;
-    gestartet = true;
-    w[l] = w[l] || [];
-    w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
-    var f = d.getElementsByTagName(s)[0],
-        j = d.createElement(s),
-        dl = l != 'dataLayer' ? '&l=' + l : '';
-    j.async = true;
-    j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
-    f.parentNode.insertBefore(j, f);
-  }
-
-  /* Google-Tag (GA4). Dasselbe Tor wie beim Container: Das mitgelieferte
-     Standard-Snippet lädt gtag.js sofort und mit async — damit stünde eine
-     Messung, bevor jemand zugestimmt hat. Die Funktion gtag() ist bereits
-     oben im Consent-Mode-Block definiert und wird hier nur benutzt, nicht
-     neu angelegt; ein zweites Mal definiert überschriebe sie den Standard. */
-  var ga4Gestartet = false;
-
-  function starteGa4() {
-    if (ga4Gestartet) return;
-    ga4Gestartet = true;
-    var g = d.createElement(s);
-    g.async = true;
-    g.src = 'https://www.googletagmanager.com/gtag/js?id=G-HXRCEKDVBD';
-    d.getElementsByTagName(s)[0].parentNode.insertBefore(g, null);
-    w.gtag('js', new Date());
-    w.gtag('config', 'G-HXRCEKDVBD');
-  }
-
-  /* Microsoft Clarity. Dasselbe Tor wie bei GA4, aus demselben Grund: Schon
-     der Abruf von clarity.ms/tag überträgt die IP-Adresse an Microsoft, und
-     Clarity zeichnet Sitzungen auf — das ist kein Zählpixel, das man einmal
-     zu früh feuern lassen kann. Geladen wird erst bei Einwilligung in die
-     Kategorie Statistik.
-
-     clarity('consent') direkt danach ist kein Widerspruch, sondern die
-     Gegenprobe: Ohne diesen Aufruf liefe Clarity im cookielosen Notbetrieb,
-     obwohl die Einwilligung vorliegt. Wir melden ihm also genau den Stand,
-     den Cookiebot uns gemeldet hat. */
-  var clarityGestartet = false;
-
-  function starteClarity() {
-    if (clarityGestartet) return;
-    clarityGestartet = true;
-    w.clarity = w.clarity || function () { (w.clarity.q = w.clarity.q || []).push(arguments); };
-    var t = d.createElement(s);
-    t.async = true;
-    t.src = 'https://www.clarity.ms/tag/yd2puqee2j';
-    var y = d.getElementsByTagName(s)[0];
-    y.parentNode.insertBefore(t, y);
-    w.clarity('consent');
-  }
-
-  // Cookiebot meldet den Einwilligungsstand über diese Ereignisse. Statistik
-  // ODER Marketing genügt — für beides gibt es Tags im Container.
-  function pruefeUndStarte() {
-    var c = w.Cookiebot && w.Cookiebot.consent;
-    if (c && (c.statistics || c.marketing)) starteGtm();
-    if (c && c.statistics) { starteGa4(); starteClarity(); }
-  }
-
-  w.addEventListener('CookiebotOnAccept', pruefeUndStarte);
-  w.addEventListener('CookiebotOnConsentReady', pruefeUndStarte);
-  // Wiederkehrende Besucher: Cookiebot kann die gespeicherte Einwilligung
-  // bereits gesetzt haben, bevor dieses Skript seine Listener registriert.
-  d.addEventListener('DOMContentLoaded', pruefeUndStarte);
-  pruefeUndStarte();
-})(window, document, 'script', 'dataLayer', 'GTM-T2KGZ25V');
-</script>
+<link rel="stylesheet" href="assets/vendor/cookieconsent/cookieconsent.css">
+<link rel="stylesheet" href="assets/css/cookie-consent-theme.css">
+<script src="assets/vendor/cookieconsent/cookieconsent.umd.js" defer></script>
+<script src="assets/js/cookie-consent-init.js" defer></script>
 
 <script>document.documentElement.classList.add("js");</script>
 <title>Cookie-Richtlinie | Finanz-Medizin</title>
@@ -161,9 +51,6 @@
 <link rel="stylesheet" href="assets/css/site.css">
 </head>
 <body>
-<!-- Google Tag Manager (noscript) -->
-<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-T2KGZ25V"
-height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
 
 <header class="nav is-stuck">
@@ -309,8 +196,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <h1 style="font-size:var(--step-4)">Cookie-Richtlinie</h1>
     <p class="lead" style="margin-top:1rem">
       Diese Seite listet auf, welche Cookies und ähnlichen Technologien diese Website
-      verwendet — automatisch erzeugt aus dem tatsächlichen Bestand, nicht von Hand
-      gepflegt. Was wir mit den Daten tun, steht in der
+      verwendet, in welchen Kategorien sie liegen und wie Sie Ihre Einwilligung
+      ändern. Was wir mit den Daten tun, steht in der
       <a href="datenschutz.html">Datenschutzerklärung</a>.
     </p>
 
@@ -318,8 +205,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <ol>
         <li><a href="#was">Was Cookies sind</a></li>
         <li><a href="#rechtsgrundlage">Auf welcher Grundlage wir sie einsetzen</a></li>
-        <li><a href="#kategorien">Die vier Kategorien</a></li>
-        <li><a href="#liste">Vollständige Liste der Cookies</a></li>
+        <li><a href="#kategorien">Die drei Kategorien</a></li>
+        <li><a href="#liste">Übersicht der Cookies</a></li>
         <li><a href="#widerruf">Einwilligung ändern oder widerrufen</a></li>
         <li><a href="#browser">Cookies im Browser selbst steuern</a></li>
       </ol>
@@ -354,50 +241,105 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         und nur in den Kategorien, die Sie dort ausgewählt haben.</li>
     </ul>
 
-    <h2 id="kategorien">3. Die vier Kategorien</h2>
+    <h2 id="kategorien">3. Die drei Kategorien</h2>
     <p>
       Im Einwilligungsbanner können Sie jede Kategorie einzeln an- und abwählen.
       Die erste lässt sich nicht abwählen, weil die Website sonst nicht funktioniert.
+      Statistik und Marketing sind standardmäßig ausgeschaltet.
     </p>
     <ul>
       <li><strong>Notwendig</strong> — halten die Seite funktionsfähig: Ihre
         Cookie-Entscheidung selbst, Schutz vor missbräuchlichen Formulareinsendungen,
         Sitzungszustand. Ohne Einwilligung, weil gesetzlich ausgenommen.</li>
-      <li><strong>Präferenzen</strong> — merken sich Einstellungen, die Sie getroffen
-        haben, damit sie beim nächsten Besuch noch gelten.</li>
       <li><strong>Statistik</strong> — helfen uns zu verstehen, wie die Website genutzt
-        wird: welche Seiten gelesen werden, wo Besucher abbrechen. Hierunter fällt auch
-        Microsoft Clarity, das Sitzungen aufzeichnet und Heatmaps erstellt. Was das
-        genau bedeutet, steht in der
-        <a href="datenschutz.html#clarity">Datenschutzerklärung</a>.</li>
+        wird: welche Seiten gelesen werden, wo Besucher abbrechen. Hierunter fallen
+        Google Analytics 4, der Google Tag Manager und Microsoft Clarity, das
+        Sitzungen aufzeichnet und Heatmaps erstellt. Was das genau bedeutet, steht in
+        der <a href="datenschutz.html#clarity">Datenschutzerklärung</a>.</li>
       <li><strong>Marketing</strong> — dienen dazu, Werbung auszuspielen und deren
-        Erfolg zu messen.</li>
+        Erfolg zu messen. Derzeit setzt diese Website selbst keine Marketing-Cookies.
+        Die Kategorie bleibt im Banner, damit eine spätere Einbindung nur nach
+        Einwilligung starten kann.</li>
     </ul>
 
-    <h2 id="liste">4. Vollständige Liste der Cookies</h2>
+    <h2 id="liste">4. Übersicht der Cookies</h2>
     <p>
-      Die folgende Übersicht wird von unserem Consent-Management-Dienst automatisch
-      erzeugt und bei jedem Scan der Website aktualisiert. Sie nennt Name, Anbieter,
-      Zweck, Ablauf und Typ jedes einzelnen Cookies.
+      Die folgende Übersicht nennt Name, Anbieter, Kategorie, Zweck und Ablauf der
+      Cookies und vergleichbaren Speicherungen, die diese Website verwenden kann.
+      Statistik-Cookies erscheinen erst, nachdem Sie der Kategorie Statistik
+      zugestimmt haben.
     </p>
 
-    <div class="cookie-decl">
-      <!-- Cookiebot erzeugt hier die Tabelle. Das Skript lädt ohne Einwilligung,
-           weil es selbst kein Cookie setzt und kein Tracking betreibt — es liest
-           nur den Bestand aus und stellt ihn dar. -->
-      <script id="CookieDeclaration"
-              src="https://consent.cookiebot.com/dc9e5b3c-0d46-44ba-9432-5a00df77d01b/cd.js"
-              type="text/javascript"
-              async></script>
-      <noscript>
-        <p class="small mute">
-          Die automatische Cookie-Übersicht benötigt JavaScript. Ohne JavaScript setzt
-          diese Website ohnehin keine Cookies außer den technisch notwendigen. Eine
-          Aufstellung senden wir Ihnen auf Anfrage an
-          <a href="mailto:info@finanz-medizin.com">info@finanz-medizin.com</a>.
-        </p>
-      </noscript>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Anbieter</th>
+            <th>Kategorie</th>
+            <th>Zweck</th>
+            <th>Ablauf</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>cc_cookie</code></td>
+            <td>finanz-medizin.com</td>
+            <td>Notwendig</td>
+            <td>Speichert Ihre Cookie-Auswahl.</td>
+            <td>182 Tage</td>
+          </tr>
+          <tr>
+            <td><code>_ga</code></td>
+            <td>Google Analytics</td>
+            <td>Statistik</td>
+            <td>Unterscheidet Besucher für die Reichweitenmessung.</td>
+            <td>bis zu 2 Jahre</td>
+          </tr>
+          <tr>
+            <td><code>_ga_*</code></td>
+            <td>Google Analytics</td>
+            <td>Statistik</td>
+            <td>Hält den Sitzungszustand der GA4-Messung.</td>
+            <td>bis zu 2 Jahre</td>
+          </tr>
+          <tr>
+            <td><code>_gid</code></td>
+            <td>Google Analytics</td>
+            <td>Statistik</td>
+            <td>Unterscheidet Besucher innerhalb eines Tages.</td>
+            <td>1 Tag</td>
+          </tr>
+          <tr>
+            <td><code>_clck</code></td>
+            <td>Microsoft Clarity</td>
+            <td>Statistik</td>
+            <td>Ordnet Seitenaufrufe einer Clarity-Sitzung zu.</td>
+            <td>1 Jahr</td>
+          </tr>
+          <tr>
+            <td><code>_clsk</code></td>
+            <td>Microsoft Clarity</td>
+            <td>Statistik</td>
+            <td>Verbindet Seitenaufrufe zu einer Aufzeichnung.</td>
+            <td>1 Tag</td>
+          </tr>
+          <tr>
+            <td><code>CLID</code>, <code>MUID</code></td>
+            <td>Microsoft Clarity</td>
+            <td>Statistik</td>
+            <td>Wiedererkennung des Browsers für Sitzungsaufzeichnung und Heatmaps.</td>
+            <td>bis zu 1 Jahr</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
+    <p class="small mute">
+      Zusätzlich nutzt die Website den <em>sessionStorage</em> für Kampagnenparameter
+      und den weggeklickten Terminhinweis. Dieser Speicher wird nicht als Cookie
+      übertragen und verschwindet mit dem Browser-Tab. Einzelheiten stehen in der
+      <a href="datenschutz.html#speicher">Datenschutzerklärung</a>.
+    </p>
 
     <h2 id="widerruf">5. Einwilligung ändern oder widerrufen</h2>
     <p>
